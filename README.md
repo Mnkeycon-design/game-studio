@@ -1,2 +1,16 @@
-# game-studio
+# Game Studio
+
 A home for games built with Claude, using a shared development branch and separate branches per game.
+
+## Branch workflow
+
+- `main` is the stable, release-ready branch.
+- `dev` is the shared integration branch.
+- Create a branch such as `game/my-game` from `dev` for each game. When it is ready, open a pull request back to `dev`; promote tested changes from `dev` to `main` when ready to release.
+
+## Connect Claude
+
+- **Claude Code:** Clone this repository, check out `dev` or a game branch, then open the cloned folder in Claude Code. Authenticate Git using your normal GitHub credentials before pushing changes.
+- **Claude.ai:** In Claude's settings, open **Integrations** (or **Connectors**), connect GitHub, authorize access to this private repository, and select it for the project.
+
+Never paste GitHub passwords or access tokens into a Claude prompt.
