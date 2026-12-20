@@ -1,10 +1,10 @@
 // Ocean Churn - one asset that holds every sprite, sound and font the game uses.
-// Assets/Editor/SetupGame.cs fills it in automatically (Assets/Resources/GameAssets.asset).
+// Assets/OceanChurn/Editor/OceanChurnSetup.cs fills it in automatically (Assets/OceanChurn/Resources/OceanChurnAssets.asset).
 using UnityEngine;
 
 namespace OceanChurn
 {
-    [CreateAssetMenu(menuName = "Ocean Churn/Game Assets", fileName = "GameAssets")]
+    [CreateAssetMenu(menuName = "Ocean Churn/Game Assets", fileName = "OceanChurnAssets")]
     public class GameAssets : ScriptableObject
     {
         [Header("Fonts")]

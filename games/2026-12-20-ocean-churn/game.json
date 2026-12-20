@@ -1,0 +1,8 @@
+{
+  "date": "2026-12-20",
+  "name": "Ocean Churn",
+  "pitch": "Samudra Manthan reel game: pull the serpent rope to spin three reels of ocean treasures, build a combo, and bank your haul before a third Halahala poison spills it.",
+  "unity_folder": "Assets/OceanChurn",
+  "scene": "Assets/OceanChurn/Scenes/OceanChurn.unity",
+  "namespace": "OceanChurn"
+}

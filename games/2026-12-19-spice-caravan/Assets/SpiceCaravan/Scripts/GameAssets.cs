@@ -1,10 +1,10 @@
 // Spice Caravan - one asset that holds every sprite, sound and font the game uses.
-// Assets/Editor/SetupGame.cs fills it in automatically (Assets/Resources/GameAssets.asset).
+// Assets/SpiceCaravan/Editor/SpiceCaravanSetup.cs fills it in automatically (Assets/SpiceCaravan/Resources/SpiceCaravanAssets.asset).
 using UnityEngine;
 
 namespace SpiceCaravan
 {
-    [CreateAssetMenu(menuName = "Spice Caravan/Game Assets", fileName = "GameAssets")]
+    [CreateAssetMenu(menuName = "Spice Caravan/Game Assets", fileName = "SpiceCaravanAssets")]
     public class GameAssets : ScriptableObject
     {
         [Header("Fonts")]

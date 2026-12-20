@@ -70,21 +70,25 @@ The game draws on the Samudra Manthan from Hindu tradition and tries to treat it
 ## How to open and run
 
 1. Open the folder in **Unity Hub** with **Unity 2022.3 LTS** (any 2022.3.x or newer should work; Unity may offer to upgrade).
-2. On first open, `Assets/Editor/SetupGame.cs` runs by itself. It imports the art as sprites, creates `Assets/Resources/GameAssets.asset`, builds `Assets/Scenes/Main.unity` with the full UI, saves a reel and a boon card as prefabs, sets portrait player settings and the app icon, and adds the scene to the build list.
+2. On first open, `Assets/OceanChurn/Editor/OceanChurnSetup.cs` runs by itself. It imports the art as sprites, creates `Assets/OceanChurn/Resources/OceanChurnAssets.asset`, builds `Assets/OceanChurn/Scenes/OceanChurn.unity` with the full UI, saves a reel and a boon card as prefabs, sets portrait player settings and the app icon, and adds the scene to the build list.
    If it didn't run (for example the art was still importing), use the menu **Ocean Churn > Build Game Scene**.
-3. Open `Assets/Scenes/Main.unity`, set the Game view to a portrait size such as 1080x1920, and press **Play**.
+3. Open `Assets/OceanChurn/Scenes/OceanChurn.unity`, set the Game view to a portrait size such as 1080x1920, and press **Play**.
 4. To build: File > Build Settings > Android or iOS > Build.
 
 Input: the setup adds `StandaloneInputModule`, or `InputSystemUIInputModule` if the project uses only the new Input System.
 
+## Playing it next to other games
+
+Everything the game owns is inside `Assets/OceanChurn`: scripts in the `OceanChurn` namespace with their own assembly definitions (`OceanChurn.asmdef`, `OceanChurn.Editor.asmdef`), its own scene `OceanChurn.unity`, its own `OceanChurnAssets` resource, and its own save keys. So you can copy `Assets/OceanChurn` into any Unity project that holds other games from this repo, run **Ocean Churn > Build Game Scene**, and play it in its own scene with no clashes. The setup adds its scene to the build list without removing other games' scenes. Player settings (app name, icon, bundle id) are project-wide, so they are only set when this is the first game in the project; use **Ocean Churn > Use This Game's Player Settings** to switch.
+
 ## Project layout
 
 ```
-Assets/
+Assets/OceanChurn/        everything the game owns (own namespace OceanChurn and assembly definitions)
   Scripts/      GameController (loop), ChurnScorer (pure scoring rules), GameData (all tuning),
                 ReelView (spinning reel), BoonView, Juice (tweens, shake, particles, floating text),
                 AudioManager (sfx, music, haptics), SaveData (PlayerPrefs), UIBuilder, UIRefs, GameAssets
-  Editor/       SetupGame.cs (one-click scene, UI, prefabs, references, player settings)
+  Editor/       OceanChurnSetup.cs (one-click scene, UI, prefabs, references, player settings)
   Art/          34 code-made sprites (PIL), 1024 app icon
   Audio/        17 synthesized sounds + a music loop with a tanpura-like drone (numpy)
   Fonts/        DejaVu Sans Bold and Serif Bold (free license included)
@@ -92,7 +96,7 @@ Marketing/      3 store screenshot mockups (1242x2688) + icon
 WebPreview/     HTML5 version of the same game (index.html + assets)
 ```
 
-All tuning numbers (symbol values and odds, pulls, tide targets, boons) are in `Assets/Scripts/GameData.cs`.
+All tuning numbers (symbol values and odds, pulls, tide targets, boons) are in `Assets/OceanChurn/Scripts/GameData.cs`.
 
 ## Test checklist
 
@@ -116,7 +120,7 @@ All tuning numbers (symbol values and odds, pulls, tide targets, boons) are in `
 ## What wasn't tested
 
 - **The Unity project was never opened or compiled in Unity.** There is no Unity editor on the cloud machine that made it. The C# was read carefully and type-checked with the Mono compiler against hand-written stubs of the Unity API, which catches typos and type errors but not every Unity API detail. Expect possibly a small fix or two on first open.
-- The scene, prefabs and `GameAssets.asset` don't exist in the repo; `SetupGame.cs` creates them on first open.
+- The scene, prefabs and `OceanChurnAssets.asset` don't exist in the repo; `OceanChurnSetup.cs` creates them on first open.
 - Haptics use `Handheld.Vibrate()` for strong hits only; light taps need a native haptics plugin.
 - The **web version** was played automatically by a scripted bot in a headless DOM (full runs, no script errors), but not looked at in a real browser by the maker. Its rules mirror the C# code.
 - The store screenshots are mockups composed from the game's own sprites in the game's layout, not captures from a running build.

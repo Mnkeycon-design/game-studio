@@ -17,7 +17,13 @@ Never paste GitHub passwords or access tokens into a Claude prompt.
 
 ## Games
 
-| Date | Game | Pitch | Folder |
-|---|---|---|---|
-| 2026-12-19 | Spice Caravan | Silk Road dice game: hold and reroll five spice dice to cook dishes, multiply them with caravan cards, and survive bandit raid wheels. | [games/2026-12-19-spice-caravan](games/2026-12-19-spice-caravan) |
-| 2026-12-20 | Ocean Churn | Samudra Manthan reel game: pull the serpent rope to spin three reels of ocean treasures, build a combo, and bank your haul before a third Halahala poison spills it. | [games/2026-12-20-ocean-churn](games/2026-12-20-ocean-churn) |
+Every game lives in its own folder, `games/YYYY-MM-DD-<name>/`, and nothing outside that folder changes when a game is added, so game branches don't conflict with each other.
+
+Each game folder is a complete Unity project and holds:
+
+- `game.json`: date, name, pitch, scene and namespace (the portfolio index is built from these).
+- `README.md`: how to play, how to open it, and what was tested.
+- `Assets/<GameName>/`: all of the game's code, art, sound and its own scene, in its own namespace and assembly definitions. You can open the folder as its own project, or copy `Assets/<GameName>/` into one shared Unity project next to other games and play each one in its own scene.
+- `WebPreview/index.html`: a playable HTML5 version.
+
+To list every game as a table, run `python3 tools/list_games.py` from the repository root.

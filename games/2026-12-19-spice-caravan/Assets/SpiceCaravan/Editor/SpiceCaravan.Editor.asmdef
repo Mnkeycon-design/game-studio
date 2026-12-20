@@ -1,0 +1,26 @@
+{
+    "name": "SpiceCaravan.Editor",
+    "rootNamespace": "SpiceCaravan.EditorSetup",
+    "references": [
+        "SpiceCaravan",
+        "UnityEngine.UI",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [
+        {
+            "name": "com.unity.inputsystem",
+            "expression": "1.0.0",
+            "define": "SPICE_CARAVAN_INPUT_SYSTEM"
+        }
+    ],
+    "noEngineReferences": false
+}

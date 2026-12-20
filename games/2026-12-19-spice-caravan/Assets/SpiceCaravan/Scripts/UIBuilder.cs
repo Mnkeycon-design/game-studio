@@ -1,5 +1,5 @@
 // Spice Caravan - builds the whole uGUI hierarchy from code.
-// The editor setup (Assets/Editor/SetupGame.cs) calls Build() once and saves the result into the scene,
+// The editor setup (Assets/SpiceCaravan/Editor/SpiceCaravanSetup.cs) calls Build() once and saves the result into the scene,
 // and GameController calls it at runtime only if the scene has no UI (a safety net).
 // Reference resolution is 1080 x 1920 portrait; CanvasScaler "Expand" keeps it all on screen.
 using UnityEngine;

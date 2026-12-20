@@ -32,7 +32,7 @@ namespace OceanChurn
         // =====================================================================================
         void Awake()
         {
-            if (assets == null) assets = Resources.Load<GameAssets>("GameAssets");
+            if (assets == null) assets = Resources.Load<GameAssets>("OceanChurnAssets");
             if (juice == null) juice = GetComponent<Juice>();
             if (juice == null) juice = gameObject.AddComponent<Juice>();
             if (audioManager == null) audioManager = FindObjectOfType<AudioManager>();

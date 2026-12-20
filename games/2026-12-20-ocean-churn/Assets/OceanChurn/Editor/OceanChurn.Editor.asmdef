@@ -1,0 +1,26 @@
+{
+    "name": "OceanChurn.Editor",
+    "rootNamespace": "OceanChurn.EditorSetup",
+    "references": [
+        "OceanChurn",
+        "UnityEngine.UI",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [
+        {
+            "name": "com.unity.inputsystem",
+            "expression": "1.0.0",
+            "define": "OCEAN_CHURN_INPUT_SYSTEM"
+        }
+    ],
+    "noEngineReferences": false
+}
