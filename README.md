@@ -19,4 +19,5 @@ Never paste GitHub passwords or access tokens into a Claude prompt.
 
 | Date | Game | Pitch | Folder |
 |---|---|---|---|
+| 2026-12-19 | Spice Caravan | Silk Road dice game: hold and reroll five spice dice to cook dishes, multiply them with caravan cards, and survive bandit raid wheels. | [games/2026-12-19-spice-caravan](games/2026-12-19-spice-caravan) |
 | 2026-12-20 | Ocean Churn | Samudra Manthan reel game: pull the serpent rope to spin three reels of ocean treasures, build a combo, and bank your haul before a third Halahala poison spills it. | [games/2026-12-20-ocean-churn](games/2026-12-20-ocean-churn) |
