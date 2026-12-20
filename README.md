@@ -14,3 +14,16 @@ A home for games built with Claude, using a shared development branch and separa
 - **Claude.ai:** In Claude's settings, open **Integrations** (or **Connectors**), connect GitHub, authorize access to this private repository, and select it for the project.
 
 Never paste GitHub passwords or access tokens into a Claude prompt.
+
+## Games
+
+Every game lives in its own folder, `games/YYYY-MM-DD-<name>/`, and nothing outside that folder changes when a game is added, so game branches don't conflict with each other.
+
+Each game folder is a complete Unity project and holds:
+
+- `game.json`: date, name, pitch, scene and namespace (the portfolio index is built from these).
+- `README.md`: how to play, how to open it, and what was tested.
+- `Assets/<GameName>/`: all of the game's code, art, sound and its own scene, in its own namespace and assembly definitions. You can open the folder as its own project, or copy `Assets/<GameName>/` into one shared Unity project next to other games and play each one in its own scene.
+- `WebPreview/index.html`: a playable HTML5 version.
+
+To list every game as a table, run `python3 tools/list_games.py` from the repository root.

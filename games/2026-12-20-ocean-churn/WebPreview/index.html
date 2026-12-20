@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Ocean Churn</title>
+<meta name="claude:search" content="Ocean Churn is a one-thumb reel game drawn from the Samudra Manthan, the churning of the cosmic ocean of milk. Pull the serpent rope to spin three reels of treasures like pearls, the moon, the wish-granting cow and the Amrita pot; keep churning to grow a combo multiplier or bank your haul before a third Halahala poison spills it. Clear eight tides to raise the treasures of the ocean and pick boons between tides. Night-sky and milky-sea cartoon art in a portrait phone layout; push-your-luck slots with Balatro-style multipliers.">
+<link rel="icon" href="assets/icon_192.png">
+<style>
+@font-face{font-family:DVSans;src:url(assets/fonts/DejaVuSans-Bold.ttf)}
+@font-face{font-family:DVSerif;src:url(assets/fonts/DejaVuSerif-Bold.ttf)}
+:root{color-scheme:dark;--ink:#1e183e;--cream:#faf6ea;--gold:#f8c646;--teal:#1e94a0;--coral:#f06c52;--pink:#ee7098;--poison:#6e34a0;--toxic:#8ce65a;--soft:#c4ceec;--muted:#6e78a0}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{height:100%;background:#161a46;overflow:hidden;font-family:DVSans,system-ui,sans-serif;color:#fff}
+#wrap{position:fixed;inset:0;background:radial-gradient(circle at 50% 30%,#2c3a86,#0c0e2c)}
+#stage{position:absolute;width:1080px;height:1920px;left:50%;top:50%;transform-origin:50% 50%;overflow:hidden;border-radius:36px;box-shadow:0 30px 90px #000a}
+#bg{position:absolute;inset:0;background:url(assets/bg_ocean.jpg) center/cover}
+#game{position:absolute;inset:0}
+.a{position:absolute}
+.pan::before,.pdk::before{content:"";position:absolute;inset:0;border:40px solid transparent;border-image:url(assets/panel.png) 40 fill / 40px;pointer-events:none}
+.pdk::before{border-image-source:url(assets/panel_dark.png)}
+.pan>*,.pdk>*{position:absolute}
+.serif{font-family:DVSerif,Georgia,serif}
+.ol{text-shadow:3px 3px 0 var(--ink),-2px -2px 0 var(--ink),2px -2px 0 var(--ink),-2px 2px 0 var(--ink)}
+.c{display:flex;align-items:center;justify-content:center;text-align:center}
+.btn{position:absolute;display:flex;align-items:center;justify-content:center;text-align:center;font-family:DVSerif,Georgia,serif;color:#fff;cursor:pointer;border:40px solid transparent;border-image:url(assets/button_gold.png) 40 fill / 40px;line-height:1.05;transition:filter .1s}
+.btn span{position:relative;top:-6px;white-space:pre-line;text-shadow:3px 3px 0 var(--ink),-2px -2px 0 var(--ink),2px -2px 0 var(--ink),-2px 2px 0 var(--ink)}
+.btn:active{filter:brightness(.85)}
+.btn:focus-visible{outline:5px solid #fff}
+.teal{border-image-source:url(assets/button_teal.png)}.coral{border-image-source:url(assets/button_coral.png)}.pink{border-image-source:url(assets/button_pink.png)}.muted{border-image-source:url(assets/button_muted.png)}
+.btn.off{filter:grayscale(.7) brightness(.8);opacity:.7;cursor:default}
+/* HUD */
+#hud{left:30px;top:36px;width:1020px;height:300px}
+#tide{left:44px;top:22px;width:620px;height:74px;font-size:56px;color:var(--ink);white-space:nowrap}
+#goal{left:46px;top:94px;width:760px;height:44px;font-size:32px;color:var(--teal);white-space:nowrap}
+#mute{right:28px;top:24px;width:150px;height:110px;font-size:26px}
+#bar{left:35px;top:146px;width:950px;height:72px}
+#fill{position:absolute!important;left:8px;top:8px;bottom:8px;width:4%;border:28px solid transparent;border-image:url(assets/button_gold.png) 40 fill / 28px;transition:width .35s cubic-bezier(.2,.8,.3,1)}
+#nicon{left:-32px;top:-4px;width:84px;height:84px}
+#ptext{inset:0;font-size:34px}
+.chip{top:200px;height:96px}
+.chip img{left:12px;top:11px;width:74px;height:74px;object-fit:contain}
+.chip b{left:96px;top:0;height:96px;display:flex;align-items:center;font-size:36px;font-weight:normal;white-space:nowrap}
+#pchip{left:36px;width:300px}#vchip{left:348px;width:330px}#schip{left:690px;width:290px}
+#vchip .lbl{left:18px;top:28px;font-size:22px;color:var(--toxic)}
+.vs{top:9px;width:78px;height:78px}
+/* haul panel */
+#haul{left:50px;top:352px;width:980px;height:270px;z-index:4}
+#match{left:20px;right:20px;top:14px;height:74px;font-size:54px;color:var(--gold);white-space:nowrap}
+.sbox{position:absolute;top:93px;width:270px;height:96px;font-size:50px;border-width:30px;border-image-width:30px}
+#coins{left:105px}#mult{left:433px}
+#times{left:374px;top:92px;width:60px;height:90px;font-size:60px;color:var(--gold)}
+#combo{left:750px;top:81px;width:200px;height:120px;border-width:30px;border-image-width:30px;flex-direction:column}
+#combo small{font-family:DVSans;font-size:22px;position:relative;top:-6px}
+#combo span{top:-4px;font-size:46px}
+#haulT{left:20px;right:20px;top:196px;height:60px;font-size:42px;color:var(--cream)}
+#big{left:40px;top:276px;width:900px;height:190px;font-size:120px;color:var(--gold);display:none;z-index:6;text-shadow:7px 7px 0 var(--ink),-3px -3px 0 var(--ink),3px -3px 0 var(--ink),-3px 3px 0 var(--ink)}
+/* stage */
+#mandara{left:395px;top:634px;width:290px;height:478px;transform-origin:50% 85%}
+#ropemask{left:0;top:808px;width:1080px;height:80px;overflow:hidden}
+#rope{position:absolute;left:-180px;top:0;width:1440px;height:80px}
+#machine{left:50px;top:900px;width:980px;height:372px}
+.reel{top:38px;width:280px;height:300px;background:url(assets/reel_window.png) center/100% 100%}
+.reel .glow{position:absolute;left:-10px;top:0;width:300px;height:300px;background:url(assets/particle.png) center/100% 100%;opacity:0;transition:opacity .2s}
+.reel .mask{position:absolute;left:12px;top:12px;width:256px;height:276px;overflow:hidden}
+.reel .cell{position:absolute;left:18px;width:220px;height:220px;object-fit:contain;will-change:transform}
+.reel .blk{position:absolute;left:150px;top:160px;width:120px;height:120px;display:none}
+.pay{top:158px;width:42px;height:56px}
+/* boons */
+#blabel{left:40px;top:1290px;width:240px;height:40px;font-size:28px;color:var(--cream)}
+#bempty{left:90px;top:1400px;width:900px;height:60px;font-size:30px;color:var(--soft)}
+.card{position:absolute;background:url(assets/card.png) center/100% 100% no-repeat;color:var(--ink);text-align:center;cursor:pointer}
+.card img{position:absolute;left:50%;transform:translateX(-50%);object-fit:contain}
+.card .t{position:absolute;left:6%;right:6%;font-family:DVSerif,Georgia,serif;line-height:1.05;display:flex;align-items:center;justify-content:center}
+.card .d{position:absolute;left:7%;right:7%;color:var(--teal);font-size:28px;line-height:1.2}
+.card.sm{width:170px;height:244px;top:1334px}.card.sm img{top:33px;width:96px;height:96px}.card.sm .t{top:120px;height:70px;font-size:22px}
+.card.lg{width:300px;height:430px;top:295px}.card.lg img{top:58px;width:170px;height:170px}.card.lg .t{top:236px;height:56px;font-size:32px}.card.lg .d{top:296px}
+#hint{left:40px;top:1596px;width:1000px;height:54px;font-size:34px;color:var(--cream)}
+#bank{left:78px;top:1664px;width:400px;height:170px;font-size:56px}
+#churn{left:492px;top:1664px;width:520px;height:170px;font-size:72px}
+#banner{left:40px;top:936px;width:1000px;height:300px;display:none;z-index:7}
+#banner .t{left:20px;right:20px;top:40px;height:120px;font-size:96px;color:var(--toxic)}
+#banner .s{left:30px;right:30px;top:170px;height:80px;font-size:38px;color:var(--cream)}
+/* overlays */
+.ov{position:absolute;inset:0;background:#0d0d29bd;display:none;opacity:0;transition:opacity .2s;z-index:20}
+.ov.show{display:block}.ov.vis{opacity:1}
+.ov>.pp{position:absolute;transform:scale(.8);transition:transform .35s cubic-bezier(.34,1.56,.64,1);text-align:center}
+.ov.vis>.pp{transform:scale(1)}
+.ttl{left:30px;right:30px;font-size:60px;line-height:1.08}
+.body{left:40px;right:40px;font-size:38px;line-height:1.45;white-space:pre-line}
+#ovTitle{background:#0d0d2e59}
+#logo{left:70px;top:150px;width:940px;height:460px;object-fit:contain;animation:breathe 2.8s ease-in-out infinite}
+@keyframes breathe{50%{transform:scale(1.025)}}
+#tart{left:325px;top:675px;width:430px;animation:bob 3.9s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-14px)}}
+#tcow{left:90px;top:880px;width:240px;transform:rotate(-10deg)}
+#tmoon{left:760px;top:690px;width:220px}
+#tag{left:40px;top:620px;width:1000px;height:60px;font-size:36px;color:var(--cream)}
+#play{left:260px;top:1250px;width:560px;height:200px;font-size:84px}
+#bookbtn{left:260px;top:1480px;width:560px;height:140px;font-size:46px}
+#best{left:40px;top:1655px;width:1000px;height:60px;font-size:40px;color:var(--gold)}
+#found{left:40px;top:1720px;width:1000px;height:50px;font-size:32px;color:var(--cream)}
+#fx{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:40}
+.fl{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-family:DVSans;text-shadow:4px 4px 0 var(--ink),-2px -2px 0 var(--ink),2px -2px 0 var(--ink),-2px 2px 0 var(--ink)}
+.pt{position:absolute;width:36px;height:36px;margin:-18px 0 0 -18px;background:url(assets/particle.png) center/100% 100%}
+.pt.sp{background-image:url(assets/sparkle.png)}
+.flash{position:absolute;inset:0;pointer-events:none}
+@media (prefers-reduced-motion:reduce){#logo,#tart{animation:none}}
+</style>
+</head>
+<body>
+<div id="wrap"><div id="stage">
+  <div id="bg"></div>
+  <div id="game">
+    <img id="mandara" class="a" src="assets/mandara.png" alt="Mount Mandara on Kurma's back, wrapped by Vasuki">
+    <div id="ropemask" class="a"><img id="rope" src="assets/rope.png" alt=""></div>
+    <div id="hud" class="a pan">
+      <div id="tide" class="serif">Tide 1 of 8</div>
+      <div id="goal">Raise Chandra, the Moon</div>
+      <div id="mute" class="btn teal" role="button" tabindex="0"><span>SOUND<br>ON</span></div>
+      <div id="bar" class="pdk"><div id="fill"></div><img id="nicon" src="assets/nectar.png" alt=""><div id="ptext" class="c ol">0 / 200 nectar</div></div>
+      <div id="pchip" class="chip pdk"><img src="assets/icon_rope.png" alt="Pulls left"><b id="pulls">10 pulls</b></div>
+      <div id="vchip" class="chip pdk"><div class="lbl">POISON</div></div>
+      <div id="schip" class="chip pdk"><img src="assets/icon_tortoise.png" alt="Shells"><b id="shells">0 shells</b></div>
+    </div>
+    <div id="haul" class="a pdk">
+      <div id="match" class="serif c ol">Pull the rope to churn!</div>
+      <div id="coins" class="btn teal sbox"><span id="coinsT">0</span></div>
+      <div id="times" class="serif c">x</div>
+      <div id="mult" class="btn coral sbox"><span id="multT">0</span></div>
+      <div id="combo" class="btn pink"><small class="ol">COMBO</small><span id="comboT">x1</span></div>
+      <div id="haulT" class="serif c ol">HAUL 0</div>
+      <div id="big" class="serif c"></div>
+    </div>
+    <div id="machine" class="a pdk">
+      <img class="pay" src="assets/payline.png" alt="" style="left:-13px">
+      <img class="pay" src="assets/payline.png" alt="" style="right:-13px;transform:scaleX(-1)">
+    </div>
+    <div id="blabel" class="a serif ol">BOONS</div>
+    <div id="bempty" class="a c ol">Clear a tide to choose your first boon</div>
+    <div id="boonrow"></div>
+    <div id="hint" class="a c ol">Pull the rope to churn the ocean</div>
+    <div id="bank" class="btn teal off" role="button" tabindex="0"><span id="bankT">BANK</span></div>
+    <div id="churn" class="btn" role="button" tabindex="0"><span>CHURN!</span></div>
+    <div id="banner" class="a pdk"><div class="t serif c">HALAHALA!</div><div class="s c"></div></div>
+  </div>
+
+  <div id="ovClear" class="ov"><div class="pp pdk" style="left:80px;top:530px;width:920px;height:860px">
+    <img id="clearI" src="assets/sym_2.png" alt="" style="left:310px;top:-120px;width:300px;height:300px">
+    <div id="clearT" class="ttl serif ol c" style="top:190px;height:130px;color:var(--gold)"></div>
+    <div id="clearB" class="body" style="top:330px;height:300px"></div>
+    <div id="clearGo" class="btn" style="left:160px;top:660px;width:600px;height:150px;font-size:46px" role="button" tabindex="0"><span id="clearGoT">CHOOSE A BOON</span></div>
+  </div></div>
+
+  <div id="ovPick" class="ov"><div class="pp pdk" style="left:30px;top:460px;width:1020px;height:1000px">
+    <div class="ttl serif ol" style="top:36px;font-size:64px;color:var(--gold)">Choose a boon</div>
+    <div id="pickInfo" class="c" style="left:40px;right:40px;top:128px;height:80px;font-size:32px;color:var(--soft)"></div>
+    <div id="offers"></div>
+    <div id="skip" class="btn muted" style="left:340px;top:834px;width:340px;height:120px;font-size:40px" role="button" tabindex="0"><span>SKIP</span></div>
+  </div></div>
+
+  <div id="ovOver" class="ov"><div class="pp pdk" style="left:80px;top:460px;width:920px;height:1000px">
+    <img id="goI" src="assets/sym_8.png" alt="" style="left:330px;top:-150px;width:260px;height:260px">
+    <div id="goT" class="ttl serif ol c" style="top:160px;height:110px;font-size:64px;color:var(--gold)"></div>
+    <div id="goB" class="body" style="top:290px;height:230px;font-size:40px"></div>
+    <div id="goBest" class="c" style="left:40px;right:40px;top:530px;height:60px;font-size:36px;color:var(--gold)"></div>
+    <div id="newBest" class="btn pink" style="left:630px;top:65px;width:260px;height:90px;font-size:36px;transform:rotate(12deg);display:none"><span>NEW BEST!</span></div>
+    <div id="retry" class="btn" style="left:150px;top:640px;width:620px;height:160px;font-size:52px" role="button" tabindex="0"><span>CHURN AGAIN</span></div>
+    <div id="menu" class="btn teal" style="left:280px;top:830px;width:360px;height:120px;font-size:40px" role="button" tabindex="0"><span>MENU</span></div>
+  </div></div>
+
+  <div id="ovBook" class="ov"><div class="pp pan" style="left:40px;top:210px;width:1000px;height:1500px">
+    <div class="ttl serif" style="top:40px;color:var(--ink)">Treasures of the Ocean</div>
+    <div id="cells"></div>
+    <div id="bookF" class="c" style="left:40px;right:40px;top:1250px;height:50px;font-size:28px;color:var(--muted)"></div>
+    <div id="bookClose" class="btn teal" style="left:290px;top:1310px;width:420px;height:140px;font-size:48px" role="button" tabindex="0"><span>CLOSE</span></div>
+  </div></div>
+
+  <div id="ovTip" class="ov"><div class="pp pan" style="left:150px;top:770px;width:780px;height:380px">
+    <div id="tipT" class="ttl serif c" style="top:40px;height:80px;font-size:52px;color:var(--teal)"></div>
+    <div id="tipD" class="c" style="left:40px;right:40px;top:130px;height:180px;font-size:40px;color:var(--ink)"></div>
+    <div class="c" style="left:0;right:0;top:316px;height:40px;font-size:26px;color:var(--muted)">tap anywhere to close</div>
+  </div></div>
+
+  <div id="ovTut" class="ov"><div class="pp pan" style="left:70px;top:460px;width:940px;height:1000px">
+    <div class="ttl serif" style="top:40px;color:var(--teal)">How to churn</div>
+    <div class="body" style="top:150px;left:50px;right:50px;text-align:left;color:var(--ink);font-size:36px;line-height:1.5">1. Tap CHURN to spin the three reels.
+2. Matching treasures score more. The wild cow joins any match.
+3. Every clean churn grows your COMBO.
+4. Tap BANK to turn your haul into nectar.
+5. Three poisons before you bank and the haul is lost!
+6. Fill the nectar bar before your pulls run out.</div>
+    <div class="c" style="left:0;right:0;top:910px;height:50px;font-size:30px;color:var(--muted)">tap to start churning</div>
+  </div></div>
+
+  <div id="ovTitle" class="ov">
+    <img id="logo" class="a" src="assets/logo.png" alt="Ocean Churn">
+    <div id="tag" class="a c ol">Churn the sea. Bank the treasure. Beware the poison.</div>
+    <img id="tmoon" class="a" src="assets/sym_2.png" alt="">
+    <img id="tart" class="a" src="assets/sym_7.png" alt="">
+    <img id="tcow" class="a" src="assets/sym_6.png" alt="">
+    <div id="play" class="btn" role="button" tabindex="0"><span>PLAY</span></div>
+    <div id="bookbtn" class="btn teal" role="button" tabindex="0"><span>TREASURES</span></div>
+    <div id="best" class="a c serif ol">Best: 0</div>
+    <div id="found" class="a c ol">Treasures raised: 0 / 8</div>
+  </div>
+  <div id="fx"></div>
+</div></div>
+<script>
+'use strict';
+// ================================================================ data (mirrors Assets/Scripts/GameData.cs)
+const SYM = [ // name, short, value, weight
+  ['Pearl', 'Pearl', 4, 26], ['Conch', 'Conch', 6, 22], ['Moon', 'Moon', 10, 16], ['Lotus', 'Lotus', 14, 13],
+  ['Kaustubha Gem', 'Gem', 20, 9], ['Airavata', 'Elephant', 30, 6], ['Kamadhenu', 'Cow', 15, 5], ['Amrita', 'Amrita', 50, 3], ['Halahala', 'Poison', 0, 13]];
+const PEARL = 0, MOON = 2, LOTUS = 3, GEM = 4, COW = 6, AMRITA = 7, POISON = 8;
+const PULLS = 10, VENOM_LIMIT = 3, COMBO_STEP = .5, MAX_BOONS = 5, LEFTOVER = 25, PAIR = 2, TRIPLE = 5, AMRITA_TRIPLE = 12;
+const BOONS = [ // id key, name, desc, icon
+  ['mandara', 'Mandara Peak', '+2 rope pulls each tide', 'icon_mountain'],
+  ['vasuki', "Vasuki's Coil", 'Combo grows +0.75 per churn (not +0.5)', 'icon_serpent'],
+  ['kurma', "Kurma's Shell", 'Each tide, block the first poison', 'icon_tortoise'],
+  ['pearl', 'Pearl Diver', '+8 coins for each Pearl', 'sym_0'],
+  ['conch', 'Conch Call', '+3 Mult on any pair', 'sym_1'],
+  ['moon', 'Moonlight', 'x2 when a Moon lands', 'sym_2'],
+  ['lotus', 'Lotus Bloom', '+2 Mult for each Lotus', 'sym_3'],
+  ['airavata', "Airavata's March", '+6 Mult on any triple', 'sym_5'],
+  ['kamadhenu', "Kamadhenu's Gift", '+4 Mult for each wild cow', 'sym_6'],
+  ['dhanvantari', "Dhanvantari's Pot", 'Amrita lands 2.5x as often', 'icon_kalash'],
+  ['wishtree', 'Wish Tree', '+25% nectar when you bank', 'icon_tree'],
+  ['milktide', 'Milk Tide', '+15 coins on every churn', 'icon_wave'],
+  ['steady', 'Steady Churn', 'Combo starts at x2 after a bank', 'icon_rope'],
+  ['kaustubha', 'Kaustubha Glow', 'x1.5 when a Gem lands', 'sym_4']];
+const B = {}; BOONS.forEach((b, i) => B[b[0]] = i);
+const TIDES = [ // target, treasure, risen line, icon
+  [200, 'Chandra, the Moon', 'The Moon rose from the milky sea!', 'sym_2'],
+  [400, 'Kamadhenu', 'Kamadhenu, the wish-granting cow, rose!', 'sym_6'],
+  [700, 'Airavata', 'Airavata, the white elephant, rose!', 'sym_5'],
+  [1100, 'Uchchaihshravas', 'Uchchaihshravas, the white horse, rose!', 'icon_horse'],
+  [1650, 'Kalpavriksha', 'Kalpavriksha, the wish-granting tree, rose!', 'icon_tree'],
+  [2400, 'Kaustubha', 'The Kaustubha gem rose, shining!', 'sym_4'],
+  [3400, "Lakshmi's Lotus", 'Goddess Lakshmi rose upon a lotus!', 'sym_3'],
+  [4800, 'Amrita', 'Dhanvantari rose carrying the Amrita!', 'sym_7']];
+const symImg = s => 'assets/sym_' + s + '.png';
+
+// ================================================================ scoring (mirrors ChurnScorer.cs)
+function weight(s, boons) { let w = SYM[s][3]; if (s === AMRITA && boons.includes(B.dhanvantari)) w = Math.round(w * 2.5); return w; }
+function rollSymbol(boons, rnd = Math.random) {
+  let total = 0; for (let i = 0; i < SYM.length; i++) total += weight(i, boons);
+  let r = Math.floor(rnd() * total);
+  for (let i = 0; i < SYM.length; i++) { r -= weight(i, boons); if (r < 0) return i; }
+  return PEARL;
+}
+function score(reels, boons, combo, shields) {
+  const r = { reels: reels.slice(), blocked: [false, false, false], scoring: [false, false, false], poison: 0, shieldsUsed: 0, fired: [], notes: [], combo, xMult: 1 };
+  const syms = [];
+  reels.forEach((s, i) => {
+    if (s === POISON) { if (shields - r.shieldsUsed > 0) { r.shieldsUsed++; r.blocked[i] = true; } else r.poison++; }
+    else { syms.push(s); r.scoring[i] = true; }
+  });
+  let wilds = 0, best = 0, bestSym = COW; const counts = new Array(SYM.length).fill(0);
+  for (const s of syms) {
+    if (s === COW) { wilds++; continue; }
+    counts[s]++;
+    if (counts[s] > best || (counts[s] === best && SYM[s][2] > SYM[bestSym][2])) { best = counts[s]; bestSym = s; }
+  }
+  const group = best + wilds; if (best === 0) bestSym = COW;
+  r.matchSym = bestSym;
+  r.match = group >= 3 && syms.length === 3 ? 3 : group >= 2 ? 2 : 0;
+  const baseMult = r.match === 3 ? (bestSym === AMRITA ? AMRITA_TRIPLE : TRIPLE) : r.match === 2 ? PAIR : 1;
+  let coins = syms.reduce((a, s) => a + SYM[s][2], 0), plus = 0, x = 1;
+  const cnt = s => syms.filter(v => v === s).length;
+  const fire = (b, n) => { r.fired.push(b); r.notes.push(n); };
+  for (const b of boons) {
+    switch (BOONS[b][0]) {
+      case 'pearl': { const n = cnt(PEARL); if (n) { coins += 8 * n; fire(b, '+' + 8 * n + ' coins'); } break; }
+      case 'milktide': coins += 15; fire(b, '+15 coins'); break;
+      case 'conch': if (r.match === 2) { plus += 3; fire(b, '+3 Mult'); } break;
+      case 'lotus': { const n = cnt(LOTUS); if (n) { plus += 2 * n; fire(b, '+' + 2 * n + ' Mult'); } break; }
+      case 'airavata': if (r.match === 3) { plus += 6; fire(b, '+6 Mult'); } break;
+      case 'kamadhenu': if (wilds) { plus += 4 * wilds; fire(b, '+' + 4 * wilds + ' Mult'); } break;
+      case 'moon': if (cnt(MOON)) { x *= 2; fire(b, 'x2'); } break;
+      case 'kaustubha': if (cnt(GEM)) { x *= 1.5; fire(b, 'x1.5'); } break;
+    }
+  }
+  r.coins = coins; r.mult = baseMult + plus; r.xMult = x;
+  r.gain = Math.round(coins * r.mult * x * combo);
+  const n = SYM[bestSym][1];
+  r.label = r.match === 3 && bestSym === AMRITA ? 'AMRITA JACKPOT!' : r.match === 3 ? 'Triple ' + n + '!' :
+    r.match === 2 ? 'Pair of ' + (n === 'Amrita' ? 'Amrita' : n === 'Conch' ? 'Conches' : n + 's') :
+      syms.length === 0 ? (r.poison > 0 ? 'Poison!' : 'Blocked!') : 'Treasures';
+  return r;
+}
+const bankValue = (h, boons) => boons.includes(B.wishtree) ? Math.round(h * 1.25) : h;
+const comboStep = boons => boons.includes(B.vasuki) ? .75 : COMBO_STEP;
+const comboStart = boons => boons.includes(B.steady) ? 2 : 1;
+const pullsPerTide = boons => PULLS + (boons.includes(B.mandara) ? 2 : 0);
+const shieldsPerTide = boons => boons.includes(B.kurma) ? 1 : 0;
+
+// ================================================================ save (mirrors SaveData.cs)
+const store = (() => { try { localStorage.setItem('oc_t', '1'); return localStorage; } catch (e) { const m = {}; return { getItem: k => m[k] ?? null, setItem: (k, v) => m[k] = String(v) }; } })();
+const getI = (k, d = 0) => { const v = store.getItem(k); return v === null ? d : parseInt(v, 10) || 0; };
+const setI = (k, v) => store.setItem(k, String(v));
+const Save = {
+  get best() { return getI('oc_best'); }, set best(v) { setI('oc_best', v); },
+  get bestTide() { return getI('oc_tide'); }, set bestTide(v) { setI('oc_tide', v); },
+  get runs() { return getI('oc_runs'); }, set runs(v) { setI('oc_runs', v); },
+  get jackpots() { return getI('oc_jackpots'); }, set jackpots(v) { setI('oc_jackpots', v); },
+  get muted() { return getI('oc_mute') === 1; }, set muted(v) { setI('oc_mute', v ? 1 : 0); },
+  get tut() { return getI('oc_tutorial') === 1; }, set tut(v) { setI('oc_tutorial', v ? 1 : 0); },
+  treasure: i => getI('oc_treasure_' + i),
+  record(i) { const n = getI('oc_treasure_' + i) + 1; setI('oc_treasure_' + i, n); return n === 1; },
+  found() { let n = 0; for (let i = 0; i < TIDES.length; i++) if (getI('oc_treasure_' + i) > 0) n++; return n; }
+};
+
+// ================================================================ dom, scaling, feel
+const $ = id => document.getElementById(id);
+const stage = $('stage'), game = $('game'), fx = $('fx');
+function fit() { const s = Math.min(innerWidth / 1080, innerHeight / 1920); stage.style.transform = `translate(-50%,-50%) scale(${s})`; }
+addEventListener('resize', fit); fit();
+function stagePos(el) {
+  const sr = stage.getBoundingClientRect(), r = el.getBoundingClientRect(), k = sr.width ? 1080 / sr.width : 1;
+  return { x: (r.left + r.width / 2 - sr.left) * k, y: (r.top + r.height / 2 - sr.top) * k };
+}
+const wait = ms => new Promise(res => setTimeout(res, ms));
+const anim = (el, frames, opts) => (el && el.animate) ? el.animate(frames, opts) : { finished: Promise.resolve(), set onfinish(f) { f && f(); } };
+function pop(el, s = 1.2, d = 200) { anim(el, [{ transform: 'scale(1)' }, { transform: `scale(${s})`, offset: .4 }, { transform: 'scale(1)' }], { duration: d, easing: 'ease-out', composite: 'add' }); }
+function wiggle(el) { anim(el, [{ transform: 'rotate(0)' }, { transform: 'rotate(-12deg)' }, { transform: 'rotate(10deg)' }, { transform: 'rotate(-6deg)' }, { transform: 'rotate(0)' }], { duration: 400, composite: 'add' }); }
+function shake(str = 1, d = 250) {
+  const a = 22 * str, f = [];
+  for (let i = 0; i <= 8; i++) { const k = 1 - i / 8; f.push({ transform: `translate(${(Math.random() * 2 - 1) * a * k}px,${(Math.random() * 2 - 1) * a * k}px)` }); }
+  anim(game, f, { duration: d });
+}
+function floatText(txt, p, color = '#fff', size = 52) {
+  const d = document.createElement('div'); d.className = 'fl'; d.textContent = txt;
+  d.style.cssText = `left:${p.x}px;top:${p.y}px;color:${color};font-size:${size}px`; fx.appendChild(d);
+  const a = anim(d, [{ transform: 'translate(-50%,-50%) scale(0)' }, { transform: 'translate(-50%,-50%) scale(1.1)', offset: .18 }, { transform: 'translate(-50%,-110%) scale(1)', opacity: 1, offset: .5 }, { transform: 'translate(-50%,-170%)', opacity: 0 }], { duration: 850, easing: 'ease-out' });
+  a.onfinish = () => d.remove(); if (!fx.animate) setTimeout(() => d.remove(), 900);
+}
+function burst(p, n, color, sparkle = false, speed = 420) {
+  for (let i = 0; i < n; i++) {
+    const d = document.createElement('div'); d.className = 'pt' + (sparkle ? ' sp' : '');
+    const s = 18 + Math.random() * 24; d.style.cssText = `left:${p.x}px;top:${p.y}px;width:${s}px;height:${s}px;filter:drop-shadow(0 0 0 ${color})`;
+    d.style.backgroundColor = sparkle ? 'transparent' : color; d.style.borderRadius = '50%';
+    if (sparkle) d.style.filter = `drop-shadow(0 0 6px ${color})`;
+    fx.appendChild(d);
+    const a = Math.random() * Math.PI * 2, v = (0.4 + Math.random() * .6) * speed;
+    const an = anim(d, [{ transform: 'translate(0,0) rotate(0)', opacity: 1 }, { transform: `translate(${Math.cos(a) * v}px,${Math.sin(a) * v + 120}px) rotate(300deg) scale(.4)`, opacity: 0 }], { duration: 450 + Math.random() * 350, easing: 'cubic-bezier(.2,.7,.4,1)' });
+    an.onfinish = () => d.remove(); if (!fx.animate) d.remove();
+  }
+}
+function flyDrops(fromEl, toEl, n, each) {
+  const from = stagePos(fromEl), to = stagePos(toEl);
+  for (let i = 0; i < n; i++) {
+    const im = document.createElement('img'); im.src = 'assets/nectar.png'; im.alt = '';
+    im.style.cssText = `position:absolute;left:${from.x - 32}px;top:${from.y - 32}px;width:64px;height:64px`;
+    fx.appendChild(im);
+    const mx = (to.x - from.x) / 2 + (Math.random() * 400 - 200), my = (to.y - from.y) / 2 - 150;
+    const a = anim(im, [{ transform: 'translate(0,0) scale(1.1)' }, { transform: `translate(${mx}px,${my}px)`, offset: .5 }, { transform: `translate(${to.x - from.x}px,${to.y - from.y}px) scale(.6)` }], { duration: 550, delay: i * 50, easing: 'ease-in-out', fill: 'backwards' });
+    a.onfinish = () => { im.remove(); each && each(); }; if (!fx.animate) im.remove();
+  }
+}
+function flash(color) {
+  const d = document.createElement('div'); d.className = 'flash'; d.style.background = color; fx.appendChild(d);
+  const a = anim(d, [{ opacity: .55 }, { opacity: 0 }], { duration: 200, easing: 'ease-out' }); a.onfinish = () => d.remove(); if (!fx.animate) d.remove();
+}
+function fitText(el, max) { el.style.fontSize = max + 'px'; let s = max; while (s > max / 2 && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)) { s -= 2; el.style.fontSize = s + 'px'; } }
+function haptic(strong) { try { if (!Save.muted && navigator.vibrate) navigator.vibrate(strong ? 40 : 12); } catch (e) { } }
+
+// ================================================================ audio (mirrors AudioManager.cs)
+const SFX = {}; ['churn', 'reel_tick', 'reel_stop', 'click', 'coin', 'pair', 'triple', 'bank', 'poison', 'halahala', 'shield', 'boon', 'combo', 'win', 'lose', 'levelup', 'jackpot'].forEach(n => SFX[n] = 'assets/audio/' + n + '.mp3');
+let music = null;
+function sfx(n, vol = 1, rate = 1) {
+  if (Save.muted) return;
+  try { const a = new Audio(SFX[n]); a.volume = Math.min(1, vol); a.preservesPitch = false; a.playbackRate = rate * (0.95 + Math.random() * .1); const p = a.play(); p && p.catch(() => { }); } catch (e) { }
+}
+function startMusic() {
+  try {
+    if (!music) { music = new Audio('assets/audio/music_loop.mp3'); music.loop = true; music.volume = .4; }
+    music.muted = Save.muted; const p = music.play(); p && p.catch(() => { });
+  } catch (e) { }
+}
+
+// ================================================================ build reels and cards
+const CELL = 230;
+const reels = [];
+for (let i = 0; i < 3; i++) {
+  const w = document.createElement('div'); w.className = 'reel a'; w.style.left = (44 + i * 306) + 'px';
+  w.innerHTML = '<div class="glow"></div><div class="mask"><img class="cell" alt=""><img class="cell" alt=""><img class="cell" alt=""></div><img class="blk" src="assets/icon_tortoise.png" alt="Blocked by Kurma\'s shell">';
+  $('machine').appendChild(w);
+  const cells = [...w.querySelectorAll('.cell')];
+  const rv = { el: w, cells, glow: w.querySelector('.glow'), blk: w.querySelector('.blk'), syms: [0, 0, 0], current: 0 };
+  rv.draw = off => cells.forEach((c, k) => { c.style.transform = `translateY(${28 + (k - 1) * CELL + off}px)`; c.src = symImg(rv.syms[k]); });
+  rv.set = s => { rv.syms = [rnd7(), s, rnd7()]; rv.current = s; rv.draw(0); rv.setGlow(null); rv.blk.style.display = 'none'; };
+  rv.setGlow = c => { rv.glow.style.opacity = c ? .9 : 0; if (c) rv.glow.style.filter = `drop-shadow(0 0 0 ${c})`, rv.glow.style.backgroundColor = 'transparent', rv.glow.style.background = `radial-gradient(circle, ${c} 0%, transparent 62%)`; };
+  reels.push(rv);
+}
+function rnd7() { return Math.floor(Math.random() * 8); }
+function spinReel(rv, result, dur, onTick, onLand) {
+  return new Promise(res => {
+    rv.setGlow(null); rv.blk.style.display = 'none';
+    let off = 0, speed = 0, t0 = performance.now(), last = t0;
+    const max = CELL * 22;
+    function frame() {
+      const now = performance.now();
+      const dt = Math.min(.05, (now - last) / 1000); last = now;
+      if ((now - t0) / 1000 < dur) {
+        speed = Math.min(max, speed + max * dt * 6); off += speed * dt;
+        while (off >= CELL) { off -= CELL; rv.syms = [Math.floor(Math.random() * SYM.length), rv.syms[0], rv.syms[1]]; onTick && onTick(); }
+        rv.draw(off); requestAnimationFrame(frame);
+      } else {
+        // land: result enters the top cell and eases down one cell with an overshoot
+        rv.syms = [result, rv.syms[0], rv.syms[1]];
+        const from = off, ts = now, D = 300;
+        (function land() {
+          const n = performance.now();
+          const k = Math.min(1, (n - ts) / D), c1 = 1.70158, c3 = c1 + 1, e = 1 + c3 * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2);
+          rv.draw(from + (CELL - from) * e);
+          if (k < 1) requestAnimationFrame(land);
+          else { rv.syms = [rnd7(), result, rv.syms[1]]; rv.draw(0); rv.current = result; onLand && onLand(); res(); }
+        })();
+      }
+    }
+    requestAnimationFrame(frame);
+  });
+}
+function makeCard(id, large) {
+  const d = document.createElement('div'); d.className = 'card ' + (large ? 'lg' : 'sm');
+  d.setAttribute('role', 'button'); d.tabIndex = 0;
+  const b = BOONS[id];
+  d.innerHTML = `<img src="assets/${b[3]}.png" alt=""><div class="t">${b[1]}</div>` + (large ? `<div class="d">${b[2]}</div>` : '');
+  d.dataset.id = id; return d;
+}
+const venomSlots = [];
+for (let i = 0; i < VENOM_LIMIT; i++) { const im = document.createElement('img'); im.className = 'vs'; im.src = 'assets/venom_off.png'; im.alt = ''; im.style.left = (160 + i * 62 - 39) + 'px'; $('vchip').appendChild(im); venomSlots.push(im); }
+for (let i = 0; i < 8; i++) {
+  const c = document.createElement('div'); c.style.cssText = `left:${50 + (i % 2) * 460}px;top:${150 + Math.floor(i / 2) * 280}px;width:440px;height:270px`;
+  c.innerHTML = `<img alt="" style="position:absolute;left:135px;top:0;width:170px;height:170px;object-fit:contain"><div class="serif c" style="position:absolute;left:0;right:0;top:172px;height:48px;font-size:32px;color:var(--ink)"></div><div class="c" style="position:absolute;left:0;right:0;top:218px;height:44px;font-size:26px;color:var(--teal)"></div>`;
+  $('cells').appendChild(c);
+}
+
+// ================================================================ game state and flow (mirrors GameController.cs)
+let phase = 'title', tide = 0, pulls = 0, shields = 0, nectar = 0, haul = 0, venom = 0, runScore = 0, bestBefore = 0, combo = 1, bankHint = false;
+let boons = [], offerIds = [];
+const ui = { match: $('match'), coins: $('coinsT'), mult: $('multT'), combo: $('comboT'), haul: $('haulT'), hint: $('hint') };
+
+function onTap(el, f, sound = true) {
+  const go = e => { e && e.preventDefault && e.preventDefault(); if (el.classList.contains('off')) return; if (sound) sfx('click', .7); pop(el, 1.08, 140); f(); };
+  el.addEventListener('click', go);
+  el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') go(e); });
+}
+function showOv(id) { const o = $(id); o.classList.add('show'); requestAnimationFrame(() => requestAnimationFrame(() => o.classList.add('vis'))); }
+function hideOv(id) { const o = $(id); o.classList.remove('vis'); setTimeout(() => o.classList.remove('show'), 160); }
+function setHint(s) { ui.hint.textContent = s; fitText(ui.hint, 34); }
+function setMatch(s) { ui.match.textContent = s; fitText(ui.match, 54); }
+
+function refreshHud() {
+  const t = TIDES[tide];
+  $('tide').textContent = 'Tide ' + (tide + 1) + ' of ' + TIDES.length;
+  $('goal').textContent = 'Raise ' + t[1]; fitText($('goal'), 32);
+  $('pulls').textContent = pulls + (pulls === 1 ? ' pull' : ' pulls');
+  $('shells').textContent = shields + (shields === 1 ? ' shell' : ' shells');
+  venomSlots.forEach((v, i) => v.src = i < venom ? 'assets/venom_on.png' : 'assets/venom_off.png');
+  ui.haul.textContent = haul > 0 ? 'HAUL ' + haul + '  -  bank it to keep it' : 'HAUL 0'; fitText(ui.haul, 42);
+  ui.combo.textContent = 'x' + (+combo.toFixed(2));
+  setProgress(nectar);
+  $('bank').classList.toggle('off', haul <= 0);
+  $('bankT').innerHTML = haul > 0 ? 'BANK<br>' + bankValue(haul, boons) : 'BANK';
+}
+function setProgress(v) {
+  const tg = TIDES[tide][0];
+  $('fill').style.width = (Math.max(.04, Math.min(1, v / tg)) * 100) + '%';
+  $('ptext').textContent = v + ' / ' + tg + ' nectar';
+}
+function refreshBoonRow() {
+  const row = $('boonrow'); row.innerHTML = '';
+  boons.forEach((id, i) => {
+    const c = makeCard(id, false); c.style.left = (75 + i * 190) + 'px'; row.appendChild(c);
+    onTap(c, () => { $('tipT').textContent = BOONS[id][1]; $('tipD').textContent = BOONS[id][2]; showOv('ovTip'); });
+  });
+  $('bempty').style.display = boons.length ? 'none' : 'flex';
+}
+const ownedCard = id => [...$('boonrow').children].find(c => +c.dataset.id === id);
+
+function showTitle() {
+  phase = 'title';
+  const bt = Save.bestTide;
+  $('best').textContent = 'Best: ' + Save.best + (bt > 0 ? '  -  ' + bt + ' tide' + (bt === 1 ? '' : 's') + ' cleared' : '');
+  $('found').textContent = 'Treasures raised: ' + Save.found() + ' / ' + TIDES.length;
+  showOv('ovTitle');
+}
+function showBook() {
+  [...$('cells').children].forEach((c, i) => {
+    const n = Save.treasure(i), [im, nm, ct] = c.children;
+    im.src = 'assets/' + TIDES[i][3] + '.png'; im.style.filter = n > 0 ? 'none' : 'brightness(0) opacity(.45)';
+    nm.textContent = n > 0 ? TIDES[i][1] : '???'; ct.textContent = n > 0 ? 'raised ' + n + 'x' : 'Clear tide ' + (i + 1);
+  });
+  $('bookF').textContent = 'Amrita jackpots: ' + Save.jackpots + '   Runs: ' + Save.runs;
+  showOv('ovBook');
+}
+function startRun() {
+  startMusic();
+  hideOv('ovTitle');
+  boons = []; refreshBoonRow();
+  runScore = 0; bestBefore = Save.best; Save.runs = Save.runs + 1;
+  if (!Save.tut) { phase = 'overlay'; showOv('ovTut'); } else beginTide(0);
+}
+function beginTide(t) {
+  tide = t; pulls = pullsPerTide(boons); shields = shieldsPerTide(boons);
+  nectar = 0; haul = 0; venom = 0; combo = comboStart(boons); bankHint = false;
+  setMatch('Pull the rope to churn!'); ui.coins.textContent = '0'; ui.mult.textContent = '0';
+  setHint('Pull the rope to churn the ocean');
+  refreshHud(); phase = 'ready'; pop($('bar'), 1.06, 300);
+}
+
+let ropeX = -180;
+function ropePull() {
+  const rope = $('rope'), m = $('mandara'), from = ropeX, to = ropeX + 240;
+  anim(rope, [{ transform: 'translateX(0)' }, { transform: `translateX(${to - from}px)` }], { duration: 600, easing: 'cubic-bezier(.2,.8,.3,1)' }).onfinish = () => {
+    ropeX = -180 + ((to + 180) % 60); rope.style.left = ropeX + 'px';
+  };
+  anim(m, [{ transform: 'rotate(0) scaleX(1)' }, { transform: 'rotate(5deg) scaleX(.94)' }, { transform: 'rotate(-4deg) scaleX(1.03)' }, { transform: 'rotate(2deg) scaleX(.97)' }, { transform: 'rotate(0) scaleX(1)' }], { duration: 600, easing: 'ease-out' });
+}
+
+async function churn() {
+  if (phase !== 'ready' || pulls <= 0) return;
+  phase = 'busy'; pulls--; bankHint = false; refreshHud();
+  pop($('pchip'), 1.15, 200); sfx('churn'); haptic(false); ropePull();
+  setMatch('Churning...'); ui.coins.textContent = '0'; ui.mult.textContent = '0';
+  const spun = [0, 1, 2].map(() => rollSymbol(boons));
+  let lastTick = 0;
+  await Promise.all(reels.map((rv, i) => spinReel(rv, spun[i], .5 + .28 * i,
+    () => { const n = performance.now(); if (n - lastTick > 60) { lastTick = n; sfx('reel_tick', .25); } },
+    () => { sfx('reel_stop', .8); pop(rv.el, 1.06, 150); })));
+  const r = score(spun, boons, combo, shields);
+  await reveal(r);
+  if (pulls <= 0) {
+    await wait(300);
+    if (haul > 0) { setHint('Out of pulls: your haul is banked'); await bank(); }
+    if (nectar >= TIDES[tide][0]) return tideCleared();
+    return gameOver(false);
+  }
+  const tg = TIDES[tide][0];
+  if (haul > 0 && nectar + bankValue(haul, boons) >= tg) { bankHint = true; setHint('Bank now to fill the nectar bar!'); }
+  else if (venom === VENOM_LIMIT - 1 && haul > 0) setHint('One more poison loses the haul. Bank or risk it?');
+  else if (haul > 0) setHint('Keep churning to grow the combo, or bank');
+  else setHint('Pull the rope to churn the ocean');
+  phase = 'ready';
+}
+
+async function reveal(r) {
+  for (let i = 0; i < 3; i++) {
+    if (r.reels[i] !== POISON) continue;
+    const rv = reels[i];
+    if (r.blocked[i]) {
+      rv.blk.style.display = 'block'; rv.setGlow('#8cff99'); sfx('shield');
+      floatText('Blocked!', stagePos(rv.el), '#46a860', 54); pop($('schip'), 1.2, 250);
+    } else {
+      venom++; rv.setGlow('#8ce65a'); sfx('poison'); haptic(true); shake(.6, 250);
+      burst(stagePos(rv.el), 14, '#8ce65a');
+      const s = venomSlots[Math.min(venom - 1, VENOM_LIMIT - 1)]; s.src = 'assets/venom_on.png'; pop(s, 1.5, 300);
+    }
+    await wait(280);
+  }
+  shields -= r.shieldsUsed; refreshHud();
+  if (venom >= VENOM_LIMIT) return halahala();
+
+  let shown = 0;
+  for (let i = 0; i < 3; i++) {
+    if (!r.scoring[i]) continue;
+    const v = SYM[r.reels[i]][2]; shown += v; ui.coins.textContent = shown;
+    const rv = reels[i]; pop(rv.el, 1.12, 180);
+    const p = stagePos(rv.el); floatText('+' + v, { x: p.x, y: p.y - 60 }, '#fff', 52);
+    if (r.match && (r.reels[i] === r.matchSym || r.reels[i] === COW)) rv.setGlow(r.match === 3 && r.matchSym === AMRITA ? '#ffd84c' : '#fff3a0');
+    sfx('coin', .5); await wait(160);
+  }
+  setMatch(r.label); pop(ui.match, 1.2, 250);
+  ui.mult.textContent = r.mult;
+  if (r.match === 2) sfx('pair');
+  else if (r.match === 3 && r.matchSym === AMRITA) jackpot();
+  else if (r.match === 3) { sfx('triple'); shake(.5, 200); }
+  await wait(200);
+  for (let i = 0; i < r.fired.length; i++) {
+    const c = ownedCard(r.fired[i]);
+    if (c) { wiggle(c); pop(c, 1.18, 220); const p = stagePos(c); floatText(r.notes[i], { x: p.x, y: p.y - 140 }, '#f8c646', 44); }
+    sfx('boon', .5); await wait(220);
+  }
+  ui.coins.textContent = r.coins;
+  ui.mult.textContent = r.xMult > 1.01 ? r.mult + ' x' + (+r.xMult.toFixed(1)) : r.mult;
+  await gainSlam(r);
+  haul += r.gain;
+  if (r.poison === 0) {
+    combo += comboStep(boons); sfx('combo', .6); pop($('combo'), 1.3, 300); burst(stagePos($('combo')), 10, '#ee7098', true);
+  }
+  refreshHud(); pop(ui.haul, 1.15, 200);
+}
+
+async function gainSlam(r) {
+  const big = $('big'); big.style.display = 'flex'; big.textContent = '+' + r.gain; big.style.fontSize = (r.gain >= 1000 ? 110 : 120) + 'px';
+  sfx('coin'); if (r.gain > 0) haptic(r.gain > 400);
+  anim(big, [{ transform: 'scale(2.2)', opacity: 0 }, { transform: 'scale(.92)', opacity: 1, offset: .7 }, { transform: 'scale(1)' }], { duration: 280, easing: 'ease-out' });
+  await wait(280);
+  shake(Math.max(.2, Math.min(1.2, r.gain / 600)), 220);
+  burst(stagePos(big), Math.max(8, Math.min(30, Math.floor(r.gain / 30))), '#f8c646', true);
+  if (r.combo > 1.01) floatText('combo x' + (+r.combo.toFixed(2)), stagePos($('combo')), '#ee7098', 40);
+  await wait(350);
+  anim(big, [{ transform: 'scale(1)' }, { transform: 'scale(0)' }], { duration: 200, easing: 'ease-in' });
+  await wait(200); big.style.display = 'none';
+}
+
+function jackpot() {
+  sfx('jackpot'); haptic(true); flash('#f8c646'); shake(1.4, 500);
+  reels.forEach(rv => burst(stagePos(rv.el), 26, '#f8c646', true, 620));
+  Save.jackpots = Save.jackpots + 1;
+}
+
+async function halahala() {
+  sfx('halahala'); haptic(true); flash('#6e34a0'); shake(1.3, 500);
+  const bn = $('banner'); bn.style.display = 'block';
+  bn.querySelector('.s').textContent = haul > 0 ? 'The poison spilled your haul of ' + haul : 'The poison rose from the sea';
+  anim(bn, [{ transform: 'scale(.4)' }, { transform: 'scale(1.05)', offset: .7 }, { transform: 'scale(1)' }], { duration: 300, easing: 'ease-out' });
+  reels.forEach(rv => burst(stagePos(rv.el), 16, '#6e34a0', false, 520));
+  const from = haul;
+  for (let k = 1; k <= 10; k++) { ui.haul.textContent = 'HAUL ' + Math.round(from * (1 - k / 10)); await wait(60); }
+  haul = 0; venom = 0; combo = comboStart(boons);
+  setMatch('The haul is lost');
+  await wait(800);
+  anim(bn, [{ transform: 'scale(1)' }, { transform: 'scale(0)' }], { duration: 200, easing: 'ease-in' });
+  await wait(200); bn.style.display = 'none';
+  reels.forEach(rv => rv.setGlow(null));
+  refreshHud();
+}
+
+async function onBank() {
+  if (phase !== 'ready' || haul <= 0) return;
+  phase = 'busy';
+  await bank();
+  if (nectar >= TIDES[tide][0]) return tideCleared();
+  setHint('Banked! Pull the rope to churn again');
+  phase = 'ready';
+}
+async function bank() {
+  const value = bankValue(haul, boons);
+  sfx('bank'); haptic(true);
+  setMatch(value > haul ? 'Banked ' + value + ' (Wish Tree +25%)' : 'Banked ' + value + ' nectar!');
+  let landed = 0;
+  flyDrops(ui.haul, $('bar'), Math.max(6, Math.min(22, Math.floor(value / 40))), () => { landed++; sfx('coin', .35, .9 + landed * .03); });
+  const start = nectar; nectar += value; runScore += value;
+  haul = 0; venom = 0; combo = comboStart(boons); bankHint = false;
+  reels.forEach(rv => rv.setGlow(null));
+  await wait(450);
+  const tg = TIDES[tide][0];
+  for (let k = 1; k <= 10; k++) { $('ptext').textContent = Math.round(start + (nectar - start) * k / 10) + ' / ' + tg + ' nectar'; await wait(50); }
+  refreshHud(); pop($('bar'), 1.06, 200); burst(stagePos($('fill')), 12, '#f8c646', true);
+}
+
+function tideCleared() {
+  phase = 'overlay';
+  const bonus = pulls * LEFTOVER * (tide + 1); runScore += bonus;
+  const first = Save.record(tide);
+  saveProgress(tide + 1);
+  const t = TIDES[tide];
+  $('clearI').src = 'assets/' + t[3] + '.png';
+  $('clearT').textContent = t[2];
+  $('clearB').textContent = 'Nectar: ' + nectar + ' / ' + t[0] + (pulls > 0 ? '\nPulls to spare: ' + pulls + '  (+' + bonus + ')' : '') + '\nRun score: ' + runScore + (first ? '\nNew treasure for your collection!' : '');
+  $('clearGoT').textContent = tide >= TIDES.length - 1 ? 'CLAIM THE AMRITA' : 'CHOOSE A BOON';
+  sfx('levelup'); flash('#f8c646');
+  showOv('ovClear');
+  setTimeout(() => fitText($('clearT'), 56), 30);
+  anim($('clearI'), [{ transform: 'translateY(140px) scale(.3)' }, { transform: 'translateY(-10px) scale(1.06)', offset: .7 }, { transform: 'none' }], { duration: 600, easing: 'ease-out' });
+  setTimeout(() => burst(stagePos($('clearI')), 34, '#f8c646', true, 600), 600);
+}
+function afterTide() {
+  hideOv('ovClear');
+  if (tide >= TIDES.length - 1) return gameOver(true);
+  showPick();
+}
+function showPick() {
+  phase = 'overlay';
+  const pool = BOONS.map((b, i) => i).filter(i => !boons.includes(i));
+  const off = $('offers'); off.innerHTML = ''; offerIds = [];
+  for (let i = 0; i < 3 && pool.length; i++) {
+    const id = pool.splice(Math.floor(Math.random() * pool.length), 1)[0]; offerIds.push(id);
+    const c = makeCard(id, true); c.style.left = (40 + i * 320) + 'px'; off.appendChild(c);
+    onTap(c, () => pickBoon(id, c), false);
+  }
+  $('pickInfo').textContent = boons.length >= MAX_BOONS ? 'Your boons are full: a new one replaces the oldest (leftmost).'
+    : 'Boons last for the whole run. Next: tide ' + (tide + 2) + ', target ' + TIDES[tide + 1][0] + '.';
+  showOv('ovPick');
+}
+function pickBoon(id, c) {
+  if (boons.length >= MAX_BOONS) boons.shift();
+  boons.push(id); sfx('boon'); burst(stagePos(c), 20, '#f8c646', true);
+  hideOv('ovPick'); refreshBoonRow();
+  const v = ownedCard(id); if (v) pop(v, 1.3, 350);
+  beginTide(tide + 1);
+}
+function gameOver(won) {
+  phase = 'overlay';
+  const cleared = won ? TIDES.length : tide;
+  saveProgress(cleared);
+  const nb = runScore > bestBefore && runScore > 0;
+  $('goI').src = won ? symImg(AMRITA) : symImg(POISON);
+  $('goT').textContent = won ? 'The Amrita is yours!' : 'The sea grew still';
+  $('goB').textContent = (won ? 'All eight treasures rose from the ocean.' : 'Tide ' + (tide + 1) + ' needed ' + TIDES[tide][0] + ' nectar.\nYou banked ' + nectar + '.') +
+    '\nTides cleared: ' + cleared + ' of ' + TIDES.length + '\nRun score: ' + runScore;
+  $('goBest').textContent = 'Best: ' + Save.best;
+  $('newBest').style.display = nb ? 'flex' : 'none';
+  sfx(won ? 'win' : 'lose'); if (won) flash('#f8c646');
+  showOv('ovOver');
+}
+function saveProgress(n) { if (runScore > Save.best) Save.best = runScore; if (n > Save.bestTide) Save.bestTide = n; }
+function refreshMute() { $('mute').querySelector('span').innerHTML = Save.muted ? 'SOUND<br>OFF' : 'SOUND<br>ON'; if (music) music.muted = Save.muted; }
+
+// ---- wiring
+onTap($('play'), startRun);
+onTap($('bookbtn'), showBook);
+onTap($('bookClose'), () => hideOv('ovBook'));
+onTap($('mute'), () => { Save.muted = !Save.muted; refreshMute(); if (!Save.muted) startMusic(); });
+onTap($('churn'), churn, false);
+onTap($('bank'), onBank, false);
+onTap($('clearGo'), afterTide);
+onTap($('skip'), () => { hideOv('ovPick'); beginTide(tide + 1); });
+onTap($('retry'), () => { hideOv('ovOver'); startRun(); });
+onTap($('menu'), () => { hideOv('ovOver'); showTitle(); });
+$('ovTip').addEventListener('click', () => hideOv('ovTip'));
+$('ovTut').addEventListener('click', () => { Save.tut = true; hideOv('ovTut'); beginTide(0); });
+addEventListener('keydown', e => { if (phase !== 'ready') return; if (e.key === 'c' || e.key === 'C') churn(); if (e.key === 'b' || e.key === 'B') onBank(); });
+
+// idle life: Mount Mandara rocks gently, the main move pulses
+(function idle(t) {
+  const m = $('mandara'); if (phase !== 'busy') m.style.transform = `rotate(${Math.sin(t / 770) * 1.5}deg)`;
+  const pulseC = phase === 'ready' && haul === 0 && !bankHint, pulseB = phase === 'ready' && haul > 0 && (bankHint || venom >= VENOM_LIMIT - 1);
+  $('churn').style.transform = pulseC ? `scale(${1 + Math.sin(t / 200) * .035})` : '';
+  $('bank').style.transform = pulseB ? `scale(${1 + Math.sin(t / 143) * .05})` : '';
+  requestAnimationFrame(idle);
+})(0);
+
+[MOON, AMRITA, LOTUS].forEach((s, i) => reels[i].set(s));
+refreshMute(); refreshBoonRow(); tide = 0; refreshHud();
+showTitle();
+// test hook for automated play-throughs (no effect on normal play)
+window.__oc = { get state() { return { phase, tide, pulls, shields, nectar, haul, venom, combo, boons: boons.slice(), runScore }; }, churn, onBank, score, rollSymbol, startRun, afterTide, pickBoon: i => { const c = $('offers').children[i]; c && c.click(); } };
+</script>
+</body>
+</html>

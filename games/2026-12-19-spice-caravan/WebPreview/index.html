@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Spice Caravan</title>
+<meta name="claude:search" content="Spice Caravan is a one-thumb dice game set on the old Silk Road. Roll five spice dice, hold and reroll twice, and cook matching sets into dishes for coins; caravan cards bought in town bazaars multiply your score, and bandits spin a raid wheel unless guard camels stop them. Warm desert-dusk cartoon art in a portrait phone layout; a roguelike dice and poker-hands game with a spin-wheel raid.">
+<style>
+@font-face{font-family:DVSans;src:url(assets/fonts/DejaVuSans-Bold.ttf)}
+@font-face{font-family:DVSerif;src:url(assets/fonts/DejaVuSerif-Bold.ttf)}
+:root{color-scheme:dark;--ink:#3b2416;--cream:#fff3dc;--saffron:#f2a10a;--chili:#d9412b;--teal:#1f8a8a;--indigo:#2d3561;--gold:#ffc94a}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{height:100%;background:#2d3561;overflow:hidden;font-family:DVSans,system-ui,sans-serif;color:#fff}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 30%,#4a3f78,#1c1f3c)}
+#stage{position:absolute;width:540px;height:960px;left:50%;top:50%;transform-origin:50% 50%;overflow:hidden;border-radius:18px;box-shadow:0 20px 60px #0008}
+#bg{position:absolute;inset:0;background:url(assets/bg_desert.jpg) center/cover}
+#game{position:absolute;inset:0}
+.abs{position:absolute}
+.panel{border:20px solid transparent;border-image:url(assets/panel.png) 40 fill / 20px}
+.pdark{border:20px solid transparent;border-image:url(assets/panel_dark.png) 40 fill / 20px}
+.serif{font-family:DVSerif,Georgia,serif}
+.ol{text-shadow:2px 2px 0 var(--ink),-1px -1px 0 var(--ink),1px -1px 0 var(--ink),-1px 1px 0 var(--ink)}
+.btn{position:absolute;display:flex;align-items:center;justify-content:center;text-align:center;font-family:DVSerif,Georgia,serif;color:#fff;cursor:pointer;border:20px solid transparent;border-image:url(assets/button.png) 40 fill / 20px;padding-bottom:4px;line-height:1.05;transition:filter .1s}
+.btn span{position:relative;top:-4px;text-shadow:2px 2px 0 var(--ink),-1px -1px 0 var(--ink),1px -1px 0 var(--ink),-1px 1px 0 var(--ink);white-space:pre-line}
+.btn:active{filter:brightness(.85)}
+.teal{border-image-source:url(assets/button_teal.png)}.saff{border-image-source:url(assets/button_saffron.png)}.chili{border-image-source:url(assets/button_chili.png)}.goldb{border-image-source:url(assets/button_gold.png)}
+.btn.off{filter:grayscale(.7) brightness(.8);opacity:.75}
+.btn:focus-visible{outline:3px solid #fff}
+/* HUD */
+#hud{left:15px;right:15px;top:18px;height:165px}
+#town{left:2px;top:-6px;width:290px;height:42px;font-size:29px;color:var(--ink);white-space:nowrap}
+#towncount{left:3px;top:34px;font-size:17px;color:#96643c}
+#mute{right:-5px;top:-7px;width:75px;height:55px;font-size:13px}
+#bar{left:-2px;right:-2px;top:45px;height:38px}
+#fill{position:absolute;left:-14px;top:-14px;bottom:-14px;width:4%;border:14px solid transparent;border-image:url(assets/button_saffron.png) 40 fill / 14px}
+#ptext{position:absolute;inset:-20px 0;display:flex;align-items:center;justify-content:center;font-size:18px}
+.chips{left:-2px;top:91px;display:flex;gap:4px}
+.chip{position:relative;width:115px;height:48px;display:flex;align-items:center}
+.chip img{position:absolute;left:-13px;width:36px;height:36px;object-fit:contain}
+.chip b{position:absolute;left:28px;font-size:20px;font-weight:normal}
+/* dish panel */
+#dish{left:30px;width:480px;top:198px;height:135px;text-align:center;z-index:3}
+#dishname{position:absolute;left:0;right:0;top:-12px;font-size:30px;color:var(--gold)}
+#dishrule{position:absolute;left:0;right:0;top:27px;font-size:15px;color:#c8cdeb}
+.sbox{position:absolute;bottom:-7px;width:165px;height:55px;display:flex;align-items:center;justify-content:center;font-size:27px}
+#coins{right:250px}#mult{left:250px}
+#times{position:absolute;left:0;right:0;bottom:4px;font-size:32px;color:var(--gold)}
+#big{position:absolute;left:-20px;right:-20px;top:128px;z-index:5;font-size:62px;color:var(--gold);display:none;text-shadow:4px 4px 0 var(--ink),-2px -2px 0 var(--ink),2px -2px 0 var(--ink),-2px 2px 0 var(--ink)}
+/* cards */
+#cardrow{left:30px;top:350px;width:480px;height:125px}
+#cardrow .lbl{position:absolute;top:-22px;font-size:13px;color:var(--cream)}
+.card{position:absolute;background:url(assets/card.png) center/100% 100% no-repeat;color:var(--ink);text-align:center;cursor:pointer}
+.card img{position:absolute;left:50%;transform:translateX(-50%);object-fit:contain}
+.card .t{position:absolute;left:6%;right:6%;font-family:DVSerif,Georgia,serif;line-height:1.05}
+.card .d{position:absolute;left:8%;right:8%;color:#6e4628;font-size:13px;line-height:1.2}
+.card .p{position:absolute;left:50%;transform:translateX(-50%);bottom:9px;width:100px;height:35px;border:12px solid transparent;border-image:url(assets/button_gold.png) 40 fill / 12px;display:flex;align-items:center;justify-content:center;font-size:16px;color:var(--ink)}
+.card.small{width:85px;height:120px}.card.small img{top:15px;width:40px;height:40px}.card.small .t{top:60px;font-size:12px}
+.card.big{width:150px;height:215px}.card.big img{top:31px;width:80px;height:80px}.card.big .t{top:116px;font-size:16px}.card.big .d{top:138px}
+.card.poor{opacity:.55}
+/* dice */
+#dice{left:20px;width:500px;bottom:290px;height:110px}
+.die{position:absolute;top:9px;width:92px;height:92px;cursor:pointer}
+.die .body{position:absolute;inset:0;transition:transform .16s cubic-bezier(.34,1.56,.64,1)}
+.die img{position:absolute;inset:0;width:100%;height:100%}
+.die .ring{inset:-5px;width:auto;height:auto;display:none}
+.die .tag{position:absolute;left:0;right:0;top:-22px;text-align:center;font-size:15px;color:var(--teal);text-shadow:1px 1px 0 #fff,-1px -1px 0 #fff;display:none}
+.die.held .body{transform:translateY(-17px)}.die.held .ring,.die.held .tag{display:block}
+.die.dim img.face{filter:brightness(.78) sepia(.4)}
+#hint{left:0;right:0;bottom:245px;text-align:center;font-size:18px;color:var(--cream)}
+#reroll{left:43px;bottom:125px;width:225px;height:90px;font-size:22px}
+#cook{right:43px;bottom:125px;width:225px;height:90px;font-size:32px}
+/* overlays */
+.ov{position:absolute;inset:0;background:#140c1fb8;display:none;opacity:0;transition:opacity .2s}
+.ov.show{display:block}.ov.vis{opacity:1}
+.ov>.pp{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.85);transition:transform .35s cubic-bezier(.34,1.56,.64,1);text-align:center}
+.ov.vis>.pp{transform:translate(-50%,-50%) scale(1)}
+.ttl{font-size:31px;line-height:1.1}
+#title{background:#1e143355}
+#logo{position:absolute;left:35px;top:85px;width:470px;animation:breathe 2.8s ease-in-out infinite}
+@keyframes breathe{50%{transform:scale(1.025)}}
+#tcamel{position:absolute;left:80px;top:330px;width:260px}
+#tdie{position:absolute;left:325px;top:430px;width:120px;transform:rotate(-12deg)}
+#tag{position:absolute;left:0;right:0;top:282px;text-align:center;font-size:19px;color:var(--cream)}
+#play{left:130px;bottom:235px;width:280px;height:100px;font-size:40px}
+#bookbtn{left:130px;bottom:150px;width:280px;height:70px;font-size:22px}
+#best{position:absolute;left:0;right:0;bottom:112px;text-align:center;font-size:19px;color:var(--gold)}
+#recipes{position:absolute;left:0;right:0;bottom:80px;text-align:center;font-size:16px;color:var(--cream)}
+.body{font-size:19px;line-height:1.45}
+@media (prefers-reduced-motion:reduce){#logo{animation:none}}
+#fx{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.fl{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;text-shadow:2px 2px 0 var(--ink),-1px -1px 0 var(--ink),1px -1px 0 var(--ink),-1px 1px 0 var(--ink)}
+.pt{position:absolute;width:16px;height:16px;border-radius:50%;margin:-8px 0 0 -8px}
+#rotate{display:none}
+</style>
+</head>
+<body>
+<div id="wrap"><div id="stage">
+  <div id="bg"></div>
+  <div id="game">
+    <div id="hud" class="abs panel">
+      <div id="town" class="abs serif">Chang'an</div>
+      <div id="towncount" class="abs">Town 1 of 8</div>
+      <div id="mute" class="btn teal" role="button" tabindex="0"><span>SOUND<br>ON</span></div>
+      <div id="bar" class="abs pdark"><div id="fill"></div><div id="ptext" class="ol">0 / 300</div></div>
+      <div class="abs chips">
+        <div class="chip pdark"><img src="assets/coin.png" alt="Gold" id="goldicon"><b id="gold">3</b></div>
+        <div class="chip pdark"><img src="assets/camel_guard.png" alt="Guards"><b id="guards">0</b></div>
+        <div class="chip pdark"><img src="assets/bowl.png" alt="Cooks left"><b id="cooks">3</b></div>
+        <div class="chip pdark"><img src="assets/die_blank.png" alt="Rerolls left"><b id="rerolls">2</b></div>
+      </div>
+    </div>
+    <div id="dish" class="abs pdark">
+      <div id="dishname" class="serif ol">Roll the dice!</div>
+      <div id="dishrule"></div>
+      <div id="coins" class="sbox btn teal"><span id="coinst">0</span></div>
+      <div id="times" class="serif">x</div>
+      <div id="mult" class="sbox btn chili"><span id="multt">0</span></div>
+      <div id="big" class="serif"></div>
+    </div>
+    <div id="cardrow" class="abs"><div class="lbl ol">CARAVAN CARDS</div></div>
+    <div id="dice" class="abs"></div>
+    <div id="hint" class="abs ol">Tap dice to hold them, then reroll the rest</div>
+    <div id="reroll" class="btn teal" role="button" tabindex="0"><span id="rerollt">REROLL</span></div>
+    <div id="cook" class="btn saff" role="button" tabindex="0"><span>COOK!</span></div>
+  </div>
+
+  <div id="ovClear" class="ov"><div class="pp pdark" style="width:450px;height:380px">
+    <img src="assets/bowl.png" alt="" style="position:absolute;left:160px;top:-60px;width:130px">
+    <div id="clearT" class="ttl serif ol" style="margin-top:50px;color:var(--gold)"></div>
+    <div id="clearB" class="body" style="margin-top:14px"></div>
+    <div id="clearGo" class="btn saff" style="left:65px;bottom:5px;width:280px;height:75px;font-size:22px"><span>HIT THE ROAD</span></div>
+  </div></div>
+
+  <div id="ovRaid" class="ov"><div class="pp pdark" style="width:490px;height:750px">
+    <div class="ttl serif" style="color:var(--chili);text-shadow:1px 1px 0 #fff">Bandits on the road!</div>
+    <img id="bandit" src="assets/bandit.png" alt="Bandit" style="position:absolute;left:30px;top:50px;width:125px">
+    <img id="gcamel" src="assets/camel_guard.png" alt="Guard camel" style="position:absolute;left:250px;top:60px;width:170px">
+    <div id="wheelg" style="position:absolute;left:50px;top:180px;width:350px;height:380px">
+      <img id="wheel" src="assets/wheel.png" alt="Raid wheel" style="position:absolute;left:0;top:25px;width:350px;height:350px">
+      <img id="ptr" src="assets/wheel_pointer.png" alt="" style="position:absolute;left:147px;top:0;width:55px;transform-origin:50% 15%">
+    </div>
+    <div id="raidR" class="body" style="position:absolute;left:20px;right:20px;bottom:100px"></div>
+    <div id="spin" class="btn chili" style="left:100px;bottom:5px;width:250px;height:80px;font-size:30px"><span>SPIN!</span></div>
+    <div id="raidGo" class="btn saff" style="left:70px;bottom:5px;width:310px;height:80px;font-size:21px"><span>ON TO THE BAZAAR</span></div>
+  </div></div>
+
+  <div id="ovBazaar" class="ov"><div class="pp panel" style="width:510px;height:730px;color:var(--ink)">
+    <div id="bazT" class="ttl serif" style="color:var(--chili)">Bazaar</div>
+    <div id="bazG" class="serif" style="font-size:22px;margin-top:4px">Gold: 0</div>
+    <div id="offers" style="position:absolute;left:-15px;top:85px;width:480px;height:215px"></div>
+    <div class="pdark" style="position:absolute;left:-5px;right:-5px;top:315px;height:115px;color:#fff">
+      <img src="assets/camel_guard.png" alt="" style="position:absolute;left:-10px;top:-12px;width:115px">
+      <div style="position:absolute;left:115px;top:8px;text-align:left;font-size:17px;line-height:1.3">Guard Camel<br>Stops one bandit raid</div>
+      <div id="buyGuard" class="btn goldb" style="right:-8px;top:-2px;width:120px;height:65px;font-size:19px"><span id="guardP" style="color:var(--ink);text-shadow:none">4 gold</span></div>
+    </div>
+    <div id="bazI" style="position:absolute;left:0;right:0;bottom:100px;font-size:17px;line-height:1.4"></div>
+    <div id="leave" class="btn saff" style="left:95px;bottom:0;width:280px;height:80px;font-size:28px"><span>RIDE ON</span></div>
+  </div></div>
+
+  <div id="ovOver" class="ov"><div class="pp pdark" style="width:460px;height:500px">
+    <div id="goT" class="ttl serif" style="margin-top:6px;text-shadow:1px 1px 0 #fff"></div>
+    <div id="goB" class="body" style="margin-top:18px"></div>
+    <div id="goBest" class="serif" style="position:absolute;left:0;right:0;top:230px;font-size:20px;color:var(--gold)"></div>
+    <div id="newBest" class="btn chili" style="right:-50px;top:-35px;width:130px;height:45px;font-size:17px;transform:rotate(-14deg)"><span>NEW BEST!</span></div>
+    <div id="retry" class="btn saff" style="left:70px;bottom:80px;width:280px;height:80px;font-size:28px"><span>RIDE AGAIN</span></div>
+    <div id="menu" class="btn teal" style="left:110px;bottom:0;width:200px;height:65px;font-size:22px"><span>MENU</span></div>
+  </div></div>
+
+  <div id="title" class="ov">
+    <img id="logo" src="assets/logo.png" alt="Spice Caravan">
+    <div id="tag" class="ol">Roll spices. Cook dishes. Cross the Silk Road.</div>
+    <img id="tcamel" src="assets/camel.png" alt="">
+    <img id="tdie" src="assets/die_5.png" alt="">
+    <div id="play" class="btn saff" role="button" tabindex="0"><span>PLAY</span></div>
+    <div id="bookbtn" class="btn teal" role="button" tabindex="0"><span>RECIPE BOOK</span></div>
+    <div id="best" class="serif ol"></div>
+    <div id="recipes" class="ol"></div>
+  </div>
+
+  <div id="ovBook" class="ov"><div class="pp panel" style="width:500px;height:800px;color:var(--ink)">
+    <div class="ttl serif" style="color:var(--chili)">Recipe Book</div>
+    <div id="book" style="position:absolute;left:0;right:0;top:60px;display:grid;grid-template-columns:1fr 1fr;row-gap:6px"></div>
+    <div id="bookX" class="btn teal" style="left:125px;bottom:0;width:210px;height:70px;font-size:24px"><span>CLOSE</span></div>
+  </div></div>
+
+  <div id="ovTip" class="ov"><div class="pp panel" style="width:380px;height:190px;color:var(--ink)">
+    <div id="tipT" class="ttl serif" style="color:var(--chili)"></div>
+    <div id="tipD" style="font-size:20px;margin-top:14px"></div>
+    <div style="position:absolute;left:0;right:0;bottom:-6px;font-size:13px;color:#966e50">tap anywhere to close</div>
+  </div></div>
+
+  <div id="ovTut" class="ov"><div class="pp panel" style="width:450px;height:450px;color:var(--ink);text-align:left">
+    <div class="ttl serif" style="color:var(--chili);text-align:center">How to cook</div>
+    <div style="font-size:17px;line-height:1.5;margin-top:14px">1. Tap dice to <b>hold</b> the spices you like.<br>2. <b>Reroll</b> the rest (twice per cook).<br>3. <b>Cook</b> to score: matching spices make better dishes.<br>4. Reach each town's target before your cooks run out.<br>5. Spend gold on caravan cards and guard camels.</div>
+    <div style="position:absolute;left:0;right:0;bottom:0;text-align:center;font-size:15px;color:#966e50">tap to start cooking</div>
+  </div></div>
+
+  <div id="fx"></div>
+</div></div>
+
+<script>
+{
+// ============================================================ data (mirrors Assets/Scripts/GameData.cs)
+const DICE = 5, COOKS = 3, REROLLS = 2, MAXCARDS = 5, MAXGUARDS = 3, STARTGOLD = 3, GUARDCOST = 4;
+const SPICES = ['Cardamom', 'Cumin', 'Cinnamon', 'Pepper', 'Chili', 'Saffron'];
+const SPCOL = ['#6baa3c', '#c9a15a', '#a0522d', '#555', '#d9412b', '#f28c0a'];
+const DISHES = [
+  ['Flatbread', 'No match: best die', 5, 1], ['Spiced Chai', 'A pair', 10, 2], ['Twin Kebabs', 'Two pairs', 20, 2],
+  ['Pilaf', 'Three of a spice', 30, 3], ['Caravan Medley', 'Five different spices', 35, 4], ['Royal Biryani', 'Three + a pair', 40, 4],
+  ['Saffron Feast', 'Four of a spice', 60, 7], ["Sultan's Banquet", 'Five of a spice', 100, 12]];
+const TOWNS = [["Chang'an", 300], ['Dunhuang', 450], ['Kashgar', 650], ['Samarkand', 900], ['Bukhara', 1250], ['Merv', 1700], ['Baghdad', 2300], ['Constantinople', 3000]];
+const CARDS = [
+  ['ClayOven', 'Clay Oven', '+4 Mult', 5, 'oven'], ['CopperPot', 'Copper Pot', '+25 Coins', 5, 'pot'],
+  ['PepperTrader', 'Pepper Trader', '+12 Coins per scoring Pepper', 4, 'pepper'], ['SaffronGuild', 'Saffron Guild', 'x2 Mult if a Saffron scores', 7, 'saffron'],
+  ['TwinFlutes', 'Twin Flutes', '+8 Mult on Chai or Twin Kebabs', 5, 'flute'], ['FeastDrum', 'Feast Drum', 'x2 Mult on Biryani, Feast or Banquet', 7, 'drum'],
+  ['RoadMap', 'Old Road Map', '+10 Mult on Caravan Medley', 6, 'map'], ['PatientCook', 'Patient Cook', '+3 Mult per reroll left', 5, 'hourglass'],
+  ['LastLamp', 'Last Lamp', "x2 Mult on a town's last cook", 6, 'lamp'], ['OasisWell', 'Oasis Well', '+1 reroll every cook', 7, 'well'],
+  ['NightMarket', 'Night Market', '+1 cook in every town', 8, 'moon'], ['SilkPurse', 'Silk Purse', '+4 gold after each town', 4, 'purse'],
+  ['ChiliFire', 'Chili Fire', '+3 Mult per scoring Chili', 5, 'chili'], ['CardamomCharm', 'Cardamom Charm', 'x1.5 Mult if all 5 dice score', 6, 'charm']];
+const RAID_TEXT = ['The bandits grabbed half your gold!', 'They missed! Your caravan rides on.', 'The bandits snatched 3 gold.',
+  'The bandits stole a caravan card!', 'They missed! Your caravan rides on.', 'Your cooks were scared: 1 fewer cook in the next town.'];
+const raidChance = t => 0.30 + 0.06 * t;
+
+// ============================================================ scoring (mirrors ScoreCalculator.cs)
+function evaluate(f) {
+  const c = [0, 0, 0, 0, 0, 0]; f.forEach(x => c[x]++);
+  let max = 0, mf = -1, distinct = 0, pairs = 0;
+  for (let i = 0; i < 6; i++) { if (c[i]) distinct++; if (c[i] >= max && c[i] > 0) { max = c[i]; mf = i; } if (c[i] === 2) pairs++; }
+  const all = f.map(() => true), face = k => f.map(x => x === k);
+  if (max === 5) return [7, all];
+  if (max === 4) return [6, face(mf)];
+  if (max === 3 && pairs === 1) return [5, all];
+  if (distinct === 5) return [4, all];
+  if (max === 3) return [3, face(mf)];
+  if (pairs === 2) return [2, f.map(x => c[x] === 2)];
+  if (pairs === 1) { let k = -1; for (let i = 5; i >= 0; i--) if (c[i] === 2) { k = i; break; } return [1, face(k)]; }
+  let b = 0; f.forEach((x, i) => { if (x > f[b]) b = i; });
+  return [0, f.map((_, i) => i === b)];
+}
+function score(f, cards, ctx) {
+  const [dish, sc] = evaluate(f), d = DISHES[dish];
+  const r = { dish, sc, base: d[2], baseMult: d[3], dice: 0, trig: [] };
+  let n = 0, pepper = 0, chili = 0, saffron = false;
+  f.forEach((x, i) => { if (!sc[i]) return; n++; r.dice += x + 1; if (x === 3) pepper++; if (x === 4) chili++; if (x === 5) saffron = true; });
+  const T = (s, label, coins = 0, add = 0, mul = 1) => r.trig.push({ s, label, coins, add, mul });
+  cards.forEach((id, s) => {
+    if (id === 'ClayOven') T(s, '+4 Mult', 0, 4);
+    if (id === 'CopperPot') T(s, '+25 Coins', 25);
+    if (id === 'PepperTrader' && pepper) T(s, '+' + 12 * pepper + ' Coins', 12 * pepper);
+    if (id === 'TwinFlutes' && (dish === 1 || dish === 2)) T(s, '+8 Mult', 0, 8);
+    if (id === 'RoadMap' && dish === 4) T(s, '+10 Mult', 0, 10);
+    if (id === 'PatientCook' && ctx.rerolls > 0) T(s, '+' + 3 * ctx.rerolls + ' Mult', 0, 3 * ctx.rerolls);
+    if (id === 'ChiliFire' && chili) T(s, '+' + 3 * chili + ' Mult', 0, 3 * chili);
+  });
+  cards.forEach((id, s) => {
+    if (id === 'SaffronGuild' && saffron) T(s, 'x2 Mult', 0, 0, 2);
+    if (id === 'FeastDrum' && dish >= 5) T(s, 'x2 Mult', 0, 0, 2);
+    if (id === 'LastLamp' && ctx.last) T(s, 'x2 Mult', 0, 0, 2);
+    if (id === 'CardamomCharm' && n === DICE) T(s, 'x1.5 Mult', 0, 0, 1.5);
+  });
+  let coins = r.base + r.dice, mult = r.baseMult;
+  r.trig.forEach(t => { coins += t.coins; mult = (mult + t.add) * t.mul; });
+  r.coins = coins; r.mult = mult; r.total = Math.floor(coins * mult);
+  return r;
+}
+
+// ============================================================ save (localStorage, best effort)
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('sc_' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('sc_' + k, JSON.stringify(v)); } catch (e) { } }
+};
+
+// ============================================================ helpers
+const $ = id => document.getElementById(id);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const rnd = n => Math.floor(Math.random() * n);
+const stage = $('stage');
+function fit() { const s = Math.min(innerWidth / 540, innerHeight / 960); stage.style.transform = `translate(-50%,-50%) scale(${s})`; }
+addEventListener('resize', fit); fit();
+function stagePos(el) {
+  const sr = stage.getBoundingClientRect(), r = el.getBoundingClientRect(), k = 540 / sr.width;
+  return { x: (r.left + r.width / 2 - sr.left) * k, y: (r.top + r.height / 2 - sr.top) * k };
+}
+const fx = $('fx');
+function pop(el, s = 1.2, d = 180) { el.animate([{ scale: 1 }, { scale: s, offset: .4 }, { scale: 1 }], { duration: d, easing: 'ease-out' }); }
+function wiggle(el) { el.animate([{ rotate: '0deg' }, { rotate: '10deg' }, { rotate: '-8deg' }, { rotate: '5deg' }, { rotate: '0deg' }], { duration: 380 }); }
+function shake(str = 1) {
+  const a = 11 * str, k = [];
+  for (let i = 0; i < 8; i++) k.push({ translate: `${(Math.random() - .5) * 2 * a * (1 - i / 8)}px ${(Math.random() - .5) * 2 * a * (1 - i / 8)}px` });
+  k.push({ translate: '0 0' }); $('game').animate(k, { duration: 280 });
+}
+function floatText(text, p, color, size = 28) {
+  const d = document.createElement('div'); d.className = 'fl serif'; d.textContent = text;
+  d.style.cssText = `left:${p.x}px;top:${p.y}px;color:${color};font-size:${size}px`; fx.appendChild(d);
+  d.animate([{ transform: 'translate(-50%,-50%) scale(0)' }, { transform: 'translate(-50%,-50%) scale(1.1)', offset: .18 }, { transform: 'translate(-50%,-130%) scale(1)', opacity: 1, offset: .5 }, { transform: 'translate(-50%,-190%)', opacity: 0 }], { duration: 850, easing: 'ease-out' }).onfinish = () => d.remove();
+}
+function burst(p, n, color, sp = 210) {
+  for (let i = 0; i < n; i++) {
+    const d = document.createElement('div'); d.className = 'pt'; const s = 8 + Math.random() * 14;
+    d.style.cssText = `left:${p.x}px;top:${p.y}px;width:${s}px;height:${s}px;background:${color};box-shadow:0 0 6px ${color}`; fx.appendChild(d);
+    const a = Math.random() * 6.283, v = sp * (.4 + Math.random() * .6);
+    d.animate([{ transform: 'translate(0,0)', opacity: 1 }, { transform: `translate(${Math.cos(a) * v}px,${Math.sin(a) * v + 80}px) scale(.4)`, opacity: 0 }], { duration: 500 + Math.random() * 300, easing: 'cubic-bezier(.2,.7,.4,1)' }).onfinish = () => d.remove();
+  }
+}
+function flyCoins(from, to, n, each) {
+  for (let i = 0; i < n; i++) setTimeout(() => {
+    const im = document.createElement('img'); im.src = 'assets/coin.png'; im.style.cssText = `position:absolute;width:32px;left:${from.x - 16}px;top:${from.y - 16}px`; fx.appendChild(im);
+    const mx = (to.x - from.x) / 2 + (Math.random() - .5) * 200, my = (to.y - from.y) / 2 - 80;
+    im.animate([{ transform: 'translate(0,0) scale(1.1)' }, { transform: `translate(${mx}px,${my}px)`, offset: .5 }, { transform: `translate(${to.x - from.x}px,${to.y - from.y}px) scale(.6)` }], { duration: 550, easing: 'ease-in-out' }).onfinish = () => { im.remove(); each && each(); };
+  }, i * 50);
+}
+function flash(c) { const d = document.createElement('div'); d.style.cssText = `position:absolute;inset:0;background:${c}`; fx.appendChild(d); d.animate([{ opacity: .55 }, { opacity: 0 }], { duration: 200 }).onfinish = () => d.remove(); }
+
+// ============================================================ audio
+let muted = store.get('mute', false), unlocked = false;
+const SFX = {}; ['roll', 'hold', 'click', 'coin', 'tick', 'cook', 'card', 'wheel_tick', 'bandit', 'guard', 'win', 'lose', 'levelup'].forEach(n => SFX[n] = 'assets/audio/' + n + '.mp3');
+const music = new Audio('assets/audio/music_loop.mp3'); music.loop = true; music.volume = .3;
+function sfx(n, vol = 1, rate = 1) {
+  if (muted || !unlocked) return;
+  try { const a = new Audio(SFX[n]); a.volume = Math.min(1, vol); a.preservesPitch = false; a.playbackRate = rate * (0.95 + Math.random() * .1); a.play().catch(() => { }); } catch (e) { }
+}
+function unlock() { if (unlocked) return; unlocked = true; if (!muted) music.play().catch(() => { }); }
+function setMute(m) { muted = m; store.set('mute', m); $('mute').querySelector('span').innerHTML = m ? 'SOUND<br>OFF' : 'SOUND<br>ON'; if (m) music.pause(); else if (unlocked) music.play().catch(() => { }); }
+
+// ============================================================ state
+let S = null, phase = 'title';
+function newRun() { return { town: 0, cooks: 0, rerolls: 0, cooked: 0, gold: STARTGOLD, guards: 0, cards: [], score: 0, penalty: 0, faces: [1, 2, 3, 4, 5], held: [0, 0, 0, 0, 0], offers: [] }; }
+const count = id => S.cards.filter(c => c === id).length;
+
+// ============================================================ build dynamic UI
+const diceEls = [];
+for (let i = 0; i < DICE; i++) {
+  const d = document.createElement('div'); d.className = 'die'; d.style.left = (i * 99 + 4) + 'px';
+  d.innerHTML = '<div class="body"><img class="face" src="assets/die_0.png" alt=""><img class="ring" src="assets/die_held.png" alt=""><div class="tag">HELD</div></div>';
+  d.onclick = () => tapDie(i); $('dice').appendChild(d); diceEls.push(d);
+}
+const owned = [];
+for (let i = 0; i < MAXCARDS; i++) {
+  const c = document.createElement('div'); c.className = 'card small'; c.style.left = (i * 98.5) + 'px'; c.style.display = 'none';
+  c.innerHTML = '<img alt=""><div class="t"></div>'; c.onclick = () => tip(i); $('cardrow').appendChild(c); owned.push(c);
+}
+const offerEls = [];
+for (let i = 0; i < 3; i++) {
+  const c = document.createElement('div'); c.className = 'card big'; c.style.left = (i * 159 + 6) + 'px';
+  c.innerHTML = '<img alt=""><div class="t"></div><div class="d"></div><div class="p"></div>'; c.onclick = () => buy(i); $('offers').appendChild(c); offerEls.push(c);
+}
+DISHES.forEach((d, i) => { const e = document.createElement('div'); e.style.cssText = 'text-align:center;height:150px'; e.innerHTML = `<img alt="" style="width:100px;height:80px;object-fit:contain"><div class="serif" style="font-size:17px"></div><div style="font-size:13px;color:#82593c"></div>`; $('book').appendChild(e); });
+
+function setDie(i) { diceEls[i].querySelector('.face').src = 'assets/die_' + S.faces[i] + '.png'; diceEls[i].classList.toggle('held', !!S.held[i]); }
+function showCard(el, id) { const c = CARDS.find(x => x[0] === id); el.querySelector('img').src = 'assets/card_' + c[4] + '.png'; el.querySelector('.t').textContent = c[1]; const d = el.querySelector('.d'); if (d) d.textContent = c[2]; el.style.display = ''; return c; }
+
+// ============================================================ overlays
+function show(id) { const o = $(id); o.classList.add('show'); stage.appendChild(o); stage.appendChild(fx); requestAnimationFrame(() => requestAnimationFrame(() => o.classList.add('vis'))); }
+function hide(id) { const o = $(id); o.classList.remove('vis'); setTimeout(() => o.classList.remove('show'), 200); }
+function btn(id, fn, sound = true) { $(id).addEventListener('click', e => { e.stopPropagation(); unlock(); if (sound) sfx('click', .7); pop($(id), 1.08, 140); fn(); }); }
+
+// ============================================================ HUD
+function hud() {
+  if (!S) return;
+  const t = TOWNS[S.town];
+  $('town').textContent = t[0]; $('towncount').textContent = `Town ${S.town + 1} of ${TOWNS.length}`;
+  $('gold').textContent = S.gold; $('guards').textContent = S.guards; $('cooks').textContent = S.cooks; $('rerolls').textContent = S.rerolls;
+  $('ptext').textContent = `${S.cooked} / ${t[1]}`;
+  const free = S.held.filter(h => !h).length;
+  $('rerollt').textContent = S.rerolls > 0 ? `REROLL ${free} (${S.rerolls})` : 'NO REROLLS';
+  $('reroll').classList.toggle('off', !(phase === 'cook' && S.rerolls > 0));
+  $('cook').classList.toggle('off', phase !== 'cook');
+  $('cook').querySelector('span').textContent = S.cooks === 1 && phase === 'cook' ? 'LAST COOK!' : 'COOK!';
+  $('cook').style.animation = phase === 'cook' && S.rerolls === 0 ? 'breathe .9s ease-in-out infinite' : '';
+  if (phase === 'cook') $('hint').textContent = S.rerolls > 0 ? 'Tap dice to hold them, then reroll the rest' : 'Cook your dish!';
+  else if (phase === 'busy') $('hint').textContent = '';
+}
+function setProgress(f) { $('fill').style.width = `calc(${Math.max(4, Math.min(100, f * 100))}% + 14px)`; }
+function refreshOwned() { owned.forEach((el, i) => { if (i < S.cards.length) showCard(el, S.cards[i]); else el.style.display = 'none'; }); }
+function preview() {
+  const [dish, sc] = evaluate(S.faces), d = DISHES[dish];
+  let coins = d[2]; S.faces.forEach((x, i) => { if (sc[i]) coins += x + 1; diceEls[i].classList.toggle('dim', !sc[i]); });
+  if ($('dishname').textContent !== d[0]) pop($('dishname'), 1.15, 200);
+  $('dishname').textContent = d[0]; $('dishrule').textContent = d[1]; $('coinst').textContent = coins; $('multt').textContent = d[3];
+}
+
+// ============================================================ flow
+function titleScreen() {
+  phase = 'title'; const bt = store.get('bestTown', 0);
+  $('best').textContent = 'Best: ' + store.get('best', 0) + ' coins' + (bt > 0 ? '  -  furthest: ' + TOWNS[Math.min(bt, TOWNS.length) - 1][0] : '');
+  $('recipes').textContent = `Recipes found: ${DISHES.filter((_, i) => store.get('dish' + i, 0) > 0).length} / ${DISHES.length}`;
+  show('title');
+}
+function startRun() {
+  hide('title'); S = newRun(); refreshOwned(); store.set('runs', store.get('runs', 0) + 1);
+  if (!store.get('tut', false)) { phase = 'overlay'; show('ovTut'); } else beginTown(0);
+}
+function beginTown(t) {
+  S.town = t; S.cooks = Math.max(1, COOKS + count('NightMarket') - S.penalty); S.penalty = 0; S.cooked = 0;
+  setProgress(0); hud(); floatText('Welcome to ' + TOWNS[t][0] + '!', stagePos($('dish')), '#ffc94a', 32); newCook();
+}
+async function newCook() {
+  phase = 'busy'; S.rerolls = REROLLS + count('OasisWell'); S.held = [0, 0, 0, 0, 0];
+  diceEls.forEach(d => d.classList.remove('dim')); hud();
+  await roll(true); phase = 'cook'; hud();
+}
+async function roll(all) {
+  sfx('roll'); const jobs = [];
+  for (let i = 0; i < DICE; i++) {
+    if (!all && S.held[i]) continue;
+    S.faces[i] = rnd(6); diceEls[i].classList.remove('dim');
+    jobs.push(tumble(i, 450 + i * 60));
+  }
+  await Promise.all(jobs); preview();
+}
+function tumble(i, dur) {
+  return new Promise(res => {
+    const img = diceEls[i].querySelector('.face'), body = diceEls[i].querySelector('.body'), t0 = performance.now(); let next = 0;
+    const step = now => {
+      const t = now - t0;
+      if (t < dur) {
+        if (t >= next) { img.src = 'assets/die_' + rnd(6) + '.png'; next = t + 40 + 70 * t / dur; }
+        const k = 1 - t / dur; body.style.transform = `translate(${Math.sin(t / 32) * 10 * k}px,${-Math.abs(Math.sin(t / 55)) * 22 * k}px) rotate(${Math.sin(t / 25) * 18 * k}deg)`;
+        requestAnimationFrame(step);
+      } else {
+        body.style.transform = ''; setDie(i);
+        body.animate([{ transform: 'scale(1.15,.85)' }, { transform: 'scale(.95,1.05)' }, { transform: 'scale(1)' }], { duration: 230, easing: 'ease-out' });
+        res();
+      }
+    };
+    requestAnimationFrame(step);
+  });
+}
+function tapDie(i) {
+  unlock();
+  if (phase !== 'cook') return;
+  if (S.rerolls <= 0) { $('hint').textContent = 'No rerolls left - tap COOK!'; pop($('cook')); return; }
+  S.held[i] = S.held[i] ? 0 : 1; setDie(i); sfx('hold', .8); pop(diceEls[i].querySelector('.body'), 1.12, 160); hud(); snap();
+}
+async function reroll() {
+  if (phase !== 'cook') return;
+  if (S.rerolls <= 0 || S.held.every(h => h)) { if (S.rerolls > 0) $('hint').textContent = 'Release a die to reroll it'; wiggle($('reroll')); return; }
+  sfx('click', .7); S.rerolls--; phase = 'busy'; hud();
+  await roll(false); phase = 'cook';
+  if (S.rerolls === 0) { S.held = [0, 0, 0, 0, 0]; S.faces.forEach((_, i) => setDie(i)); }
+  hud(); snap();
+}
+const fmt = m => Math.abs(m - Math.round(m)) < .01 ? String(Math.round(m)) : m.toFixed(1);
+async function cook() {
+  if (phase !== 'cook') return;
+  phase = 'busy';
+  const r = score(S.faces, S.cards, { rerolls: S.rerolls, last: S.cooks === 1 }), d = DISHES[r.dish];
+  S.cooks--; S.held = [0, 0, 0, 0, 0]; S.faces.forEach((_, i) => setDie(i)); hud();
+  sfx('cook'); $('dishname').textContent = d[0]; $('dishrule').textContent = d[1]; pop($('dish'), 1.05, 250);
+  let coins = r.base, mult = r.baseMult; $('coinst').textContent = coins; $('multt').textContent = fmt(mult);
+  S.faces.forEach((_, i) => diceEls[i].classList.toggle('dim', !r.sc[i]));
+  await wait(300);
+  let rate = 1;
+  for (let i = 0; i < DICE; i++) {
+    if (!r.sc[i]) continue;
+    const v = S.faces[i] + 1; coins += v; $('coinst').textContent = coins;
+    pop(diceEls[i].querySelector('.body'), 1.25, 200); pop($('coins'), 1.15, 150);
+    const p = stagePos(diceEls[i]); floatText('+' + v, { x: p.x, y: p.y - 55 }, SPCOL[S.faces[i]], 30); burst(p, 8, SPCOL[S.faces[i]]);
+    sfx('tick', .8, rate); rate += .08; await wait(160);
+  }
+  for (const t of r.trig) {
+    coins += t.coins; mult = (mult + t.add) * t.mul;
+    const el = owned[t.s]; wiggle(el); pop(el, 1.18, 200);
+    const p = stagePos(el); floatText(t.label, { x: p.x, y: p.y - 75 }, t.coins ? '#3ac0b4' : '#ff6a50', 23);
+    $('coinst').textContent = coins; $('multt').textContent = fmt(mult); pop(t.coins ? $('coins') : $('mult'), 1.25, 180);
+    sfx('card', .8); await wait(320);
+  }
+  const big = $('big'); big.textContent = r.total; big.style.display = 'block';
+  big.animate([{ transform: 'scale(2.2)', opacity: 0 }, { transform: 'scale(.9)', opacity: 1, offset: .7 }, { transform: 'scale(1)' }], { duration: 300, easing: 'ease-out' });
+  await wait(250);
+  const target = TOWNS[S.town][1];
+  shake(Math.min(1, r.total / target) * 1.2 + .3); burst(stagePos(big), 26, '#ffc94a', 320); sfx('coin');
+  const key = 'dish' + r.dish, n = store.get(key, 0); store.set(key, n + 1);
+  if (n === 0) { await wait(200); flash('#ffc94a'); sfx('levelup'); const p = stagePos($('dish')); floatText('New recipe: ' + d[0] + '!', { x: p.x, y: p.y + 80 }, '#fff', 26); }
+  await wait(450);
+  let arrived = 0; flyCoins(stagePos(big), stagePos($('bar')), Math.max(4, Math.min(16, Math.floor(r.total / 25))), () => sfx('tick', .5, 1 + (++arrived) * .04));
+  const before = S.cooked; S.cooked += r.total; S.score += r.total;
+  const t0 = performance.now();
+  await new Promise(res => { const st = now => { const k = Math.min(1, (now - t0) / 700), e = 1 - (1 - k) ** 3, v = before + (S.cooked - before) * e; $('ptext').textContent = Math.round(v) + ' / ' + target; setProgress(v / target); k < 1 ? requestAnimationFrame(st) : res(); }; requestAnimationFrame(st); });
+  pop($('bar'), 1.05, 200); big.style.display = 'none'; diceEls.forEach(e => e.classList.remove('dim')); hud();
+  await wait(200);
+  if (S.cooked >= target) townCleared(); else if (S.cooks <= 0) gameOver(false); else newCook();
+}
+function townCleared() {
+  phase = 'overlay'; const target = TOWNS[S.town][1], last = S.town === TOWNS.length - 1;
+  store.set('bestTown', Math.max(store.get('bestTown', 0), S.town + 1));
+  const base = 3, unused = S.cooks * 2, over = Math.max(0, Math.min(4, Math.floor((S.cooked / target - 1) / .25))), purse = count('SilkPurse') * 4, earned = base + unused + over + purse;
+  S.gold += earned; sfx(last ? 'win' : 'levelup'); flash('#ffc94a'); burst(stagePos($('dish')), 40, '#f2a10a', 380);
+  flyCoins(stagePos($('dish')), stagePos($('goldicon')), Math.min(earned, 12), () => sfx('tick', .4));
+  if (last) return gameOver(true);
+  $('clearT').textContent = TOWNS[S.town][0] + ' is fed!';
+  $('clearB').innerHTML = `Cooked ${S.cooked} / ${target}<br><br>Town reward: +${base} gold` + (unused ? `<br>Unused cooks: +${unused} gold` : '') + (over ? `<br>Generous portions: +${over} gold` : '') + (purse ? `<br>Silk Purse: +${purse} gold` : '');
+  hud(); show('ovClear');
+}
+function afterClear() { hide('ovClear'); if (Math.random() < raidChance(S.town)) raid(); else bazaar(); }
+async function raid() {
+  phase = 'overlay'; const guarded = S.guards > 0;
+  $('raidR').textContent = guarded ? '' : 'Spin the wheel to see what they take...';
+  $('wheelg').style.display = guarded ? 'none' : ''; $('spin').style.display = guarded ? 'none' : ''; $('raidGo').style.display = 'none'; $('gcamel').style.display = guarded ? '' : 'none';
+  show('ovRaid'); sfx('bandit');
+  $('bandit').animate([{ transform: 'translateX(-350px)' }, { transform: 'translateX(10px)', offset: .8 }, { transform: 'none' }], { duration: 400, easing: 'ease-out' });
+  if (!guarded) return;
+  S.guards--; hud();
+  await $('gcamel').animate([{ transform: 'translateX(450px)' }, { transform: 'translateX(-10px)', offset: .8 }, { transform: 'none' }], { duration: 400, easing: 'ease-out' }).finished;
+  await wait(300); sfx('guard'); shake(.6); burst(stagePos($('bandit')), 20, '#e9b872');
+  await $('bandit').animate([{ transform: 'none' }, { transform: 'translate(-450px,-10px)' }], { duration: 450, easing: 'ease-in' }).finished;
+  $('raidR').textContent = `Your guard camel chased them off! (${S.guards} guard${S.guards === 1 ? '' : 's'} left)`; pop($('raidR'));
+  $('raidGo').style.display = '';
+}
+let wheelAngle = 0;
+function spin() {
+  $('spin').style.display = 'none'; const res = rnd(6), seg = 60;
+  // CSS rotate is clockwise, so turning -i*60deg brings clockwise segment i to the top pointer.
+  const target = -(res * seg) + (Math.random() - .5) * seg * .6, start = wheelAngle;
+  const end = start - (((start - target) % 360) + 360) % 360 - 360 * 5;
+  const t0 = performance.now(), dur = 3200; let lastTick = Math.floor(start / seg);
+  const st = now => {
+    const k = Math.min(1, (now - t0) / dur), e = 1 - (1 - k) ** 4, a = start + (end - start) * e;
+    $('wheel').style.transform = `rotate(${a}deg)`;
+    const tick = Math.floor((a + seg / 2) / seg); if (tick !== lastTick) { lastTick = tick; sfx('wheel_tick', .6); $('ptr').animate([{ rotate: '-14deg' }, { rotate: '0deg' }], { duration: 120 }); }
+    if (k < 1) requestAnimationFrame(st); else { wheelAngle = a % 360; applyRaid(res); }
+  };
+  requestAnimationFrame(st);
+}
+function applyRaid(res) {
+  let text = RAID_TEXT[res], hurt = true;
+  if (res === 0) S.gold -= Math.floor(S.gold / 2);
+  else if (res === 2) S.gold = Math.max(0, S.gold - 3);
+  else if (res === 3) { if (!S.cards.length) { text = 'They searched for caravan cards but found none!'; hurt = false; } else { const i = rnd(S.cards.length); text = 'The bandits stole your ' + CARDS.find(c => c[0] === S.cards[i])[1] + '!'; S.cards.splice(i, 1); refreshOwned(); } }
+  else if (res === 5) S.penalty = 1;
+  else hurt = false;
+  $('raidR').textContent = text; pop($('raidR'), 1.2, 250);
+  if (hurt) { sfx('lose', .7); shake(.8); } else { sfx('coin'); burst(stagePos($('wheel')), 24, '#3ac0b4'); }
+  hud(); $('raidGo').style.display = '';
+}
+function bazaar() {
+  phase = 'overlay';
+  const pool = CARDS.map(c => c[0]).filter(id => !S.cards.includes(id));
+  S.offers = [];
+  for (let i = 0; i < 3; i++) {
+    if (!pool.length) { offerEls[i].style.display = 'none'; S.offers.push(null); continue; }
+    const id = pool.splice(rnd(pool.length), 1)[0]; S.offers.push(id);
+    const c = showCard(offerEls[i], id); offerEls[i].querySelector('.p').textContent = c[3] + ' gold'; offerEls[i].style.transform = '';
+  }
+  const nx = S.town + 1;
+  $('bazT').textContent = 'Bazaar of ' + TOWNS[S.town][0];
+  $('bazI').innerHTML = `Next: ${TOWNS[nx][0]} - target ${TOWNS[nx][1]}<br>Bandit risk on the next road: ${Math.round(raidChance(nx) * 100)}%`;
+  refreshBazaar(); show('ovBazaar');
+}
+function refreshBazaar() {
+  $('bazG').textContent = 'Gold: ' + S.gold;
+  offerEls.forEach((el, i) => { const id = S.offers[i]; if (id) el.classList.toggle('poor', S.gold < CARDS.find(c => c[0] === id)[3] || S.cards.length >= MAXCARDS); });
+  $('guardP').textContent = S.guards >= MAXGUARDS ? 'MAX' : GUARDCOST + ' gold'; hud();
+}
+function buy(i) {
+  unlock(); const id = S.offers[i]; if (!id) return; const c = CARDS.find(x => x[0] === id), el = offerEls[i], p = stagePos(el);
+  if (S.cards.length >= MAXCARDS) { floatText('Caravan is full!', p, '#ff6a50', 24); wiggle(el); return; }
+  if (S.gold < c[3]) { floatText('Not enough gold', p, '#ff6a50', 24); wiggle(el); sfx('hold'); return; }
+  S.gold -= c[3]; S.cards.push(id); S.offers[i] = null; sfx('card'); burst(p, 24, '#ffc94a'); floatText(c[1] + '!', p, '#3ac0b4', 24);
+  el.animate([{ transform: 'scale(1)' }, { transform: 'scale(0)' }], { duration: 250, easing: 'ease-in' }).onfinish = () => el.style.display = 'none';
+  refreshOwned(); pop(owned[S.cards.length - 1], 1.3, 300); refreshBazaar();
+}
+function buyGuard() {
+  if (S.guards >= MAXGUARDS) return;
+  if (S.gold < GUARDCOST) { floatText('Not enough gold', stagePos($('buyGuard')), '#ff6a50', 24); wiggle($('buyGuard')); sfx('hold'); return; }
+  S.gold -= GUARDCOST; S.guards++; sfx('guard'); pop($('buyGuard'), 1.2, 200); burst(stagePos($('buyGuard')), 18, '#3ac0b4'); refreshBazaar();
+}
+function gameOver(win) {
+  phase = 'overlay'; const best = store.get('best', 0), nb = S.score > best;
+  if (nb) store.set('best', S.score);
+  if (win) store.set('bestTown', TOWNS.length);
+  if (win) { $('goT').textContent = 'You reached ' + TOWNS[TOWNS.length - 1][0] + '!'; $('goT').style.color = '#ffc94a'; $('goB').innerHTML = `Your caravan fed all ${TOWNS.length} towns of the Silk Road.<br><br>Coins cooked: ${S.score}<br>Caravan cards: ${S.cards.length}`; }
+  else { sfx('lose'); $('goT').textContent = 'The caravan stops in ' + TOWNS[S.town][0]; $('goT').style.color = '#d9412b'; $('goB').innerHTML = `You cooked ${S.cooked} of the ${TOWNS[S.town][1]} coins it needed.<br><br>Towns fed: ${S.town} / ${TOWNS.length}<br>Coins cooked: ${S.score}`; }
+  $('goBest').textContent = 'Best: ' + Math.max(best, S.score) + ' coins'; $('newBest').style.display = nb ? '' : 'none';
+  show('ovOver'); if (nb) setTimeout(() => { pop($('newBest'), 1.4, 350); burst(stagePos($('newBest')), 30, '#ffc94a', 300); sfx('win'); }, 350);
+}
+function tip(i) { if (phase === 'busy') return; const c = CARDS.find(x => x[0] === S.cards[i]); $('tipT').textContent = c[1]; $('tipD').textContent = c[2]; show('ovTip'); }
+function book() {
+  [...$('book').children].forEach((e, i) => { const n = store.get('dish' + i, 0); e.children[0].src = n ? 'assets/bowl.png' : 'assets/bowl_empty.png'; e.children[1].textContent = n ? DISHES[i][0] : '???'; e.children[2].innerHTML = DISHES[i][1] + (n ? `<br>Cooked ${n}x` : ''); });
+  show('ovBook');
+}
+
+btn('play', startRun); btn('bookbtn', book); btn('bookX', () => hide('ovBook'));
+btn('mute', () => setMute(!muted)); btn('reroll', reroll, false); btn('cook', cook, false);
+btn('clearGo', afterClear); btn('spin', spin); btn('raidGo', () => { hide('ovRaid'); bazaar(); });
+btn('buyGuard', buyGuard, false); btn('leave', () => { hide('ovBazaar'); beginTown(S.town + 1); });
+btn('retry', () => { hide('ovOver'); startRun(); }); btn('menu', () => { hide('ovOver'); titleScreen(); });
+$('ovTip').addEventListener('click', () => hide('ovTip'));
+$('ovTut').addEventListener('click', () => { unlock(); store.set('tut', true); hide('ovTut'); beginTown(0); });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList?.contains('btn')) e.target.click(); });
+setMute(muted);
+
+// Keep a run going across page reloads while cooking (Claude page hot reload).
+function snap() { window.claude?.hot?.snapshot?.(() => (phase === 'cook' && S ? { S } : {})); }
+function boot(data) {
+  if (data && data.S) {
+    S = data.S; refreshOwned(); hud(); S.faces.forEach((_, i) => setDie(i));
+    $('title').classList.remove('show', 'vis'); phase = 'cook'; setProgress(S.cooked / TOWNS[S.town][1]); preview(); hud(); return;
+  }
+  S.faces.forEach((_, i) => setDie(i)); titleScreen();
+}
+S = newRun();
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
