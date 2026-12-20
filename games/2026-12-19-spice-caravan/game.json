@@ -1,0 +1,8 @@
+{
+  "date": "2026-12-19",
+  "name": "Spice Caravan",
+  "pitch": "Silk Road dice game: hold and reroll five spice dice to cook dishes, multiply them with caravan cards, and survive bandit raid wheels.",
+  "unity_folder": "Assets/SpiceCaravan",
+  "scene": "Assets/SpiceCaravan/Scenes/SpiceCaravan.unity",
+  "namespace": "SpiceCaravan"
+}

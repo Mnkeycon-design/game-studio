@@ -52,21 +52,25 @@ Name, theme, characters, art, sounds and text are original. No content from thos
 ## How to open and run
 
 1. Open the folder in **Unity Hub** with **Unity 2022.3 LTS** (any 2022.3.x or newer should work; Unity may offer to upgrade).
-2. On first open, `Assets/Editor/SetupGame.cs` runs by itself. It imports the art as sprites, creates `Assets/Resources/GameAssets.asset`, builds `Assets/Scenes/Main.unity` with the full UI, saves the die and card prefabs, sets portrait player settings and the app icon, and adds the scene to the build list.
+2. On first open, `Assets/SpiceCaravan/Editor/SpiceCaravanSetup.cs` runs by itself. It imports the art as sprites, creates `Assets/SpiceCaravan/Resources/SpiceCaravanAssets.asset`, builds `Assets/SpiceCaravan/Scenes/SpiceCaravan.unity` with the full UI, saves the die and card prefabs, sets portrait player settings and the app icon, and adds the scene to the build list.
    If it didn't run (for example the art was still importing), use the menu **Spice Caravan > Build Game Scene**.
-3. Open `Assets/Scenes/Main.unity`, set the Game view to a portrait size such as 1080x1920, and press **Play**.
+3. Open `Assets/SpiceCaravan/Scenes/SpiceCaravan.unity`, set the Game view to a portrait size such as 1080x1920, and press **Play**.
 4. To build: File > Build Settings > Android or iOS > Build.
 
 Input: the setup adds `StandaloneInputModule`, or `InputSystemUIInputModule` if the project uses only the new Input System.
 
+## Playing it next to other games
+
+Everything the game owns is inside `Assets/SpiceCaravan`: scripts in the `SpiceCaravan` namespace with their own assembly definitions (`SpiceCaravan.asmdef`, `SpiceCaravan.Editor.asmdef`), its own scene `SpiceCaravan.unity`, its own `SpiceCaravanAssets` resource and its own save keys. So you can copy `Assets/SpiceCaravan` into any Unity project that holds other games from this repo, run **Spice Caravan > Build Game Scene**, and play it in its own scene with no clashes. The setup adds its scene to the build list without removing other games' scenes. Player settings (app name, icon, bundle id) are project-wide, so they are only set when this is the first game in the project; use **Spice Caravan > Use This Game's Player Settings** to switch.
+
 ## Project layout
 
 ```
-Assets/
+Assets/SpiceCaravan/        everything the game owns (own namespace and assembly definitions)
   Scripts/      GameController (loop), ScoreCalculator (pure scoring), GameData (all tuning),
                 DieView, CardView, RaidWheel, Juice (tweens, shake, particles, floating text),
                 AudioManager (sfx, music, haptics), SaveData (PlayerPrefs), UIBuilder, UIRefs, GameAssets
-  Editor/       SetupGame.cs (one-click scene, UI, prefabs, references, player settings)
+  Editor/       SpiceCaravanSetup.cs (one-click scene, UI, prefabs, references, player settings)
   Art/          45 code-made sprites (PIL), 1024 app icon
   Audio/        14 synthesized sounds + music loop (numpy)
   Fonts/        DejaVu Sans Bold and Serif Bold (free license included)
@@ -74,7 +78,7 @@ Marketing/      3 store screenshot mockups (1242x2688) + icon
 WebPreview/     HTML5 version of the same game (index.html + assets)
 ```
 
-All tuning numbers (targets, prices, raid odds, dish values) are in `Assets/Scripts/GameData.cs`.
+All tuning numbers (targets, prices, raid odds, dish values) are in `Assets/SpiceCaravan/Scripts/GameData.cs`.
 
 ## Test checklist
 
@@ -95,7 +99,7 @@ All tuning numbers (targets, prices, raid odds, dish values) are in `Assets/Scri
 ## What wasn't tested
 
 - **The Unity project was never opened or compiled in Unity.** There is no Unity editor in the cloud machine that made it. The C# was read carefully and type-checked with the Mono compiler against hand-written stubs of the Unity API, which catches typos and type errors but not every Unity API detail. Expect possibly a small fix or two on first open.
-- The scene, prefabs and `GameAssets.asset` don't exist in the repo; `SetupGame.cs` creates them on first open.
+- The scene, prefabs and `SpiceCaravanAssets.asset` don't exist in the repo; `SpiceCaravanSetup.cs` creates them on first open.
 - Haptics use `Handheld.Vibrate()` for strong hits only; light taps need a native haptics plugin.
 - The **web version** was played automatically (8 full runs, scripted bot, no script errors) in a headless DOM, but not looked at in a real browser by the maker. Its scoring and flow mirror the C# code.
 - Balance was checked with a quick simulation and the bot runs: a simple "hold the most common spice" bot reaches towns 4 to 8; good card picks are needed to win.
