@@ -14,3 +14,9 @@ A home for games built with Claude, using a shared development branch and separa
 - **Claude.ai:** In Claude's settings, open **Integrations** (or **Connectors**), connect GitHub, authorize access to this private repository, and select it for the project.
 
 Never paste GitHub passwords or access tokens into a Claude prompt.
+
+## Games
+
+| Date | Game | Pitch | Folder |
+|---|---|---|---|
+| 2026-12-20 | Ocean Churn | Samudra Manthan reel game: pull the serpent rope to spin three reels of ocean treasures, build a combo, and bank your haul before a third Halahala poison spills it. | [games/2026-12-20-ocean-churn](games/2026-12-20-ocean-churn) |
