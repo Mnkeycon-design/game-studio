@@ -14,3 +14,9 @@ A home for games built with Claude, using a shared development branch and separa
 - **Claude.ai:** In Claude's settings, open **Integrations** (or **Connectors**), connect GitHub, authorize access to this private repository, and select it for the project.
 
 Never paste GitHub passwords or access tokens into a Claude prompt.
+
+## Games
+
+| Date | Game | Pitch | Folder |
+|---|---|---|---|
+| 2026-12-19 | Spice Caravan | Silk Road dice game: hold and reroll five spice dice to cook dishes, multiply them with caravan cards, and survive bandit raid wheels. | [games/2026-12-19-spice-caravan](games/2026-12-19-spice-caravan) |
