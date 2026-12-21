@@ -1,0 +1,26 @@
+{
+    "name": "StarPath.Editor",
+    "rootNamespace": "StarPath.EditorSetup",
+    "references": [
+        "StarPath",
+        "UnityEngine.UI",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [
+        {
+            "name": "com.unity.inputsystem",
+            "expression": "1.0.0",
+            "define": "STAR_PATH_INPUT_SYSTEM"
+        }
+    ],
+    "noEngineReferences": false
+}
