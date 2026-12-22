@@ -1,0 +1,8 @@
+{
+  "date": "2026-12-22",
+  "name": "Echo Supper",
+  "pitch": "A hungry bat's call only catches moths after it bounces off a cave wall, and every bounce raises the multiplier. Between nights you take one of two trait cards and the moths get the other.",
+  "unity_folder": "Assets/EchoSupper",
+  "scene": "Assets/EchoSupper/Scenes/EchoSupper.unity",
+  "namespace": "EchoSupper"
+}
