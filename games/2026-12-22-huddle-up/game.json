@@ -1,0 +1,8 @@
+{
+  "date": "2026-12-22",
+  "name": "Huddle Up",
+  "pitch": "Emperor penguins keep their eggs warm through a blizzard: see where the next gust will hit, tap one penguin into the warm middle, build a warm group for a multiplier, and hatch rare chicks.",
+  "unity_folder": "Assets/HuddleUp",
+  "scene": "Assets/HuddleUp/Scenes/HuddleUp.unity",
+  "namespace": "HuddleUp"
+}
