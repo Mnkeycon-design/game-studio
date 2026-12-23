@@ -1,0 +1,8 @@
+{
+  "date": "2026-12-21",
+  "name": "Star Path",
+  "pitch": "Pacific star-navigation chain game: drag one thumb to link glowing stars into constellations, sail your canoe island to island, and pick charms that change how your chains score.",
+  "unity_folder": "Assets/StarPath",
+  "scene": "Assets/StarPath/Scenes/StarPath.unity",
+  "namespace": "StarPath"
+}

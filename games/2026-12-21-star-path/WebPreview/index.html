@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Star Path</title>
+<meta name="claude:search" content="Star Path is a one-thumb puzzle game: drag through glowing stars on a night sky to link constellations and sail a voyaging canoe from island to island. Longer chains and same-colour runs raise a multiplier, and charms picked between islands change the scoring. Portrait mobile layout with a starry indigo sky, a canoe on a sea strip and eight illustrated islands, similar to chain-linking match games with roguelike run modifiers.">
+<link rel="icon" href="assets/icon_192.png">
+<style>
+  html, body { margin: 0; height: 100%; background: #080a22; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
+  body { display: flex; align-items: center; justify-content: center; }
+  canvas { display: block; touch-action: none; box-shadow: 0 0 40px rgba(0,0,0,0.6); }
+</style>
+</head>
+<body>
+<canvas id="game" width="1080" height="1920" aria-label="Star Path game"></canvas>
+<script>
+// ===================================================================================
+// Star Path - game rules (no drawing). The Unity C# (StarPath.Rules / GameData) mirrors this.
+// ===================================================================================
+const SP = (function () {
+  const COLS = 5, ROWS = 6, COLOURS = 4, MIN_CHAIN = 3, MAX_CHAIN = 8, MAX_CHARMS = 5, NIGHTS = 6, FRESH_SKIES = 1;
+  const COLOUR_NAMES = ['gold', 'teal', 'coral', 'violet'];
+  const KIND_POINTS = [5, 10, 20];          // dim, bright, blazing
+  const KIND_WEIGHTS = [0.6, 0.3, 0.1];
+
+  // Eight islands on the voyage. Names are descriptive and original.
+  const ISLANDS = [
+    { name: 'Reef Atoll',    target: 600,  clouds: 0 },
+    { name: 'Palm Isle',     target: 1000,  clouds: 1 },
+    { name: 'Turtle Bay',    target: 1600,  clouds: 2 },
+    { name: 'Fire Mountain', target: 2400, clouds: 2 },
+    { name: 'Whale Pass',    target: 3400, clouds: 3 },
+    { name: 'Bird Rock',     target: 4800, clouds: 3 },
+    { name: 'Misty Peaks',   target: 7000, clouds: 4 },
+    { name: 'Dawn Harbour',  target: 10000, clouds: 4 },
+  ];
+
+  // Charms: picked 1 of 3 after each island, up to 5 held. Same order as the C# CharmId enum.
+  const CHARMS = [
+    { id: 0,  name: 'Frigatebird',       desc: 'Chains of 6 or more stars get +3 Mult.' },
+    { id: 1,  name: 'Song of the Sun',   desc: '+10 points for each gold star.' },
+    { id: 2,  name: 'Song of the Sea',   desc: '+10 points for each teal star.' },
+    { id: 3,  name: 'Song of the Reef',  desc: '+10 points for each coral star.' },
+    { id: 4,  name: 'Song of the Night', desc: '+10 points for each violet star.' },
+    { id: 5,  name: 'Cowrie Compass',    desc: 'The first chain at each island scores x2.' },
+    { id: 6,  name: 'Swell Reader',      desc: '+1 night at every island.' },
+    { id: 7,  name: 'Short Paddle',      desc: 'Chains of 3 or 4 stars get +4 Mult.' },
+    { id: 8,  name: 'Star Compass',      desc: 'Pure constellations score x3 instead of x2.' },
+    { id: 9,  name: 'Rainbow Wake',      desc: 'A chain with all four colours scores x2.' },
+    { id: 10, name: 'Keen Eye',          desc: 'Blazing stars are worth 40 points, not 20.' },
+    { id: 11, name: 'Morning Star',      desc: 'The last night at each island scores x3.' },
+    { id: 12, name: "Navigator's Chant", desc: '+1 Mult for each charm you hold.' },
+    { id: 13, name: 'Clear Sky',         desc: '2 fewer clouds, and +1 fresh sky per island.' },
+  ];
+
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function randomStar(rnd) {
+    const r = rnd();
+    const kind = r < KIND_WEIGHTS[0] ? 0 : (r < KIND_WEIGHTS[0] + KIND_WEIGHTS[1] ? 1 : 2);
+    return { colour: Math.floor(rnd() * COLOURS), kind, id: 0 };
+  }
+
+  function has(state, id) { return state.charms.indexOf(id) >= 0; }
+
+  function newRun(seed) {
+    const rnd = mulberry32(seed == null ? (Math.random() * 1e9) | 0 : seed);
+    const s = { rnd, island: 0, miles: 0, score: 0, nightsLeft: 0, nightsUsed: 0, freshSkies: 0,
+                charms: [], board: [], clouds: [], nextId: 1, over: false, won: false, chainsAtIsland: 0,
+                bestChain: 0 };
+    startIsland(s);
+    return s;
+  }
+
+  function cloudCount(s) {
+    const n = ISLANDS[s.island].clouds - (has(s, 13) ? 2 : 0);
+    return Math.max(0, n);
+  }
+
+  function rollClouds(s) {
+    const n = cloudCount(s);
+    s.clouds = new Array(COLS * ROWS).fill(false);
+    let placed = 0;
+    while (placed < n) {
+      const i = Math.floor(s.rnd() * COLS * ROWS);
+      if (!s.clouds[i]) { s.clouds[i] = true; placed++; }
+    }
+  }
+
+  function fillBoard(s) {
+    s.board = [];
+    for (let i = 0; i < COLS * ROWS; i++) { const st = randomStar(s.rnd); st.id = s.nextId++; s.board.push(st); }
+    rollClouds(s);
+  }
+
+  function startIsland(s) {
+    s.miles = 0;
+    s.nightsLeft = NIGHTS + (has(s, 6) ? 1 : 0);
+    s.nightsUsed = 0;
+    s.chainsAtIsland = 0;
+    s.freshSkies = FRESH_SKIES + (has(s, 13) ? 1 : 0);
+    fillBoard(s);
+  }
+
+  function idx(c, r) { return r * COLS + c; }
+  function col(i) { return i % COLS; }
+  function row(i) { return Math.floor(i / COLS); }
+  function adjacent(a, b) { return a !== b && Math.abs(col(a) - col(b)) <= 1 && Math.abs(row(a) - row(b)) <= 1; }
+
+  /** Can cell i be added to the end of chain? */
+  function canExtend(s, chain, i) {
+    if (i < 0 || i >= COLS * ROWS || s.clouds[i]) return false;
+    if (chain.length >= MAX_CHAIN) return false;
+    if (chain.indexOf(i) >= 0) return false;
+    return chain.length === 0 || adjacent(chain[chain.length - 1], i);
+  }
+
+  /** Scores a chain (array of cell indices). Returns points, mult, xmult, miles and a label. */
+  function score(s, chain) {
+    const stars = chain.map(i => s.board[i]);
+    const len = stars.length;
+    const res = { points: 0, mult: 0, xmult: 1, miles: 0, label: '', pure: false, rainbow: false, sameLinks: 0, valid: len >= MIN_CHAIN, notes: [] };
+    if (len === 0) return res;
+    for (const st of stars) {
+      let p = KIND_POINTS[st.kind];
+      if (st.kind === 2 && has(s, 10)) p = 40;
+      if (has(s, 1 + st.colour)) p += 10;
+      res.points += p;
+    }
+    for (let k = 1; k < len; k++) if (stars[k].colour === stars[k - 1].colour) res.sameLinks++;
+    res.mult = 1 + Math.max(0, len - 3) + res.sameLinks;
+    const colours = new Set(stars.map(st => st.colour));
+    res.pure = len >= 4 && colours.size === 1;
+    res.rainbow = colours.size === COLOURS;
+    if (len >= 6 && has(s, 0)) { res.mult += 3; res.notes.push(0); }
+    if ((len === 3 || len === 4) && has(s, 7)) { res.mult += 4; res.notes.push(7); }
+    if (has(s, 12)) { res.mult += s.charms.length; res.notes.push(12); }
+    if (res.pure) res.xmult *= has(s, 8) ? 3 : 2;
+    if (res.rainbow && has(s, 9)) { res.xmult *= 2; res.notes.push(9); }
+    if (s.chainsAtIsland === 0 && has(s, 5)) { res.xmult *= 2; res.notes.push(5); }
+    if (s.nightsLeft === 1 && has(s, 11)) { res.xmult *= 3; res.notes.push(11); }
+    for (let c = 1; c <= 4; c++) if (has(s, c) && stars.some(st => st.colour === c - 1)) res.notes.push(c);
+    if (res.pure && has(s, 8)) res.notes.push(8);
+    if (has(s, 10) && stars.some(st => st.kind === 2)) res.notes.push(10);
+    res.miles = res.valid ? Math.floor(res.points * res.mult * res.xmult) : 0;
+    if (!res.valid) res.label = len + (len === 1 ? ' star' : ' stars') + ': link at least 3';
+    else if (res.pure) res.label = 'Pure ' + COLOUR_NAMES[stars[0].colour] + ' constellation!';
+    else if (res.rainbow) res.label = 'Rainbow chain!';
+    else res.label = len + '-star chain';
+    return res;
+  }
+
+  /** Plays a chain: adds miles, spends a night, refills the linked stars, rerolls clouds.
+   *  Returns { result, reached, lost, removed } */
+  function play(s, chain) {
+    const result = score(s, chain);
+    if (!result.valid) return null;
+    s.miles += result.miles;
+    s.score += result.miles;
+    s.bestChain = Math.max(s.bestChain, result.miles);
+    s.nightsLeft--;
+    s.nightsUsed++;
+    s.chainsAtIsland++;
+    const removed = chain.slice();
+    for (const i of chain) { const st = randomStar(s.rnd); st.id = s.nextId++; s.board[i] = st; }
+    rollClouds(s);
+    const reached = s.miles >= ISLANDS[s.island].target;
+    const lost = !reached && s.nightsLeft <= 0;
+    let bonus = 0;
+    if (reached) { bonus = s.nightsLeft * 25 * (s.island + 1); s.score += bonus; }
+    if (lost) s.over = true;
+    if (reached && s.island === ISLANDS.length - 1) { s.over = true; s.won = true; }
+    return { result, reached, lost, removed, bonus };
+  }
+
+  function freshSky(s) {
+    if (s.freshSkies <= 0) return false;
+    s.freshSkies--;
+    fillBoard(s);
+    return true;
+  }
+
+  /** Three different charm offers the player doesn't hold yet. */
+  function offers(s) {
+    const pool = CHARMS.map(c => c.id).filter(id => !has(s, id));
+    const out = [];
+    while (out.length < 3 && pool.length) out.push(pool.splice(Math.floor(s.rnd() * pool.length), 1)[0]);
+    return out;
+  }
+
+  /** Takes a charm (replacing the oldest when the bag is full) and starts the next island. */
+  function pickCharm(s, id) {
+    if (id != null && id >= 0) {
+      if (s.charms.length >= MAX_CHARMS) s.charms.shift();
+      s.charms.push(id);
+    }
+    s.island++;
+    startIsland(s);
+  }
+
+  // ------------------------------------------------------------------ bot helpers (tests / tuning)
+  function bestChain(s, beam) {
+    beam = beam || 300;
+    let frontier = [];
+    for (let i = 0; i < COLS * ROWS; i++) if (!s.clouds[i]) frontier.push([i]);
+    let best = null, bestMiles = -1;
+    for (let depth = 1; depth < MAX_CHAIN; depth++) {
+      const next = [];
+      for (const ch of frontier) {
+        const last = ch[ch.length - 1];
+        for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+          const c = col(last) + dc, r = row(last) + dr;
+          if (c < 0 || c >= COLS || r < 0 || r >= ROWS) continue;
+          const i = idx(c, r);
+          if (canExtend(s, ch, i)) next.push(ch.concat([i]));
+        }
+      }
+      for (const ch of next) {
+        ch._m = score(s, ch).miles;
+        if (ch.length >= MIN_CHAIN && ch._m > bestMiles) { bestMiles = ch._m; best = ch; }
+      }
+      next.sort((a, b) => b._m - a._m || b.length - a.length);
+      frontier = next.slice(0, beam);
+      if (!frontier.length) break;
+    }
+    return best;
+  }
+
+  function randomChain(s, minLen, maxLen) {
+    for (let tries = 0; tries < 50; tries++) {
+      const free = [];
+      for (let i = 0; i < COLS * ROWS; i++) if (!s.clouds[i]) free.push(i);
+      const ch = [free[Math.floor(s.rnd() * free.length)]];
+      const want = minLen + Math.floor(s.rnd() * (maxLen - minLen + 1));
+      while (ch.length < want) {
+        const last = ch[ch.length - 1], opts = [];
+        for (let j = 0; j < COLS * ROWS; j++) if (canExtend(s, ch, j)) opts.push(j);
+        if (!opts.length) break;
+        // prefer same colour like a casual player would
+        const same = opts.filter(j => s.board[j].colour === s.board[last].colour);
+        const pick = same.length && s.rnd() < 0.7 ? same : opts;
+        ch.push(pick[Math.floor(s.rnd() * pick.length)]);
+      }
+      if (ch.length >= MIN_CHAIN) return ch;
+    }
+    return null;
+  }
+
+  return { COLS, ROWS, COLOURS, MIN_CHAIN, MAX_CHAIN, MAX_CHARMS, NIGHTS, KIND_POINTS, COLOUR_NAMES, ISLANDS, CHARMS,
+           mulberry32, newRun, canExtend, adjacent, score, play, freshSky, offers, pickCharm, bestChain, randomChain, idx, col, row, has };
+})();
+if (typeof module !== 'undefined') module.exports = SP;
+
+</script>
+<script>
+// ===================================================================================
+// Star Path - web version: drawing, input, sound and screens on one 1080x1920 canvas.
+// The rules live in logic.js (SP). Assets are the same PNGs the Unity project uses.
+// ===================================================================================
+(function () {
+  const W = 1080, H = 1920;
+  const CELL = 170, BX = 115, BY = 720;               // board: 5 x 6 cells of 170 px
+  const PAL = {
+    ink: '#141630', cream: '#faf4e2', soft: '#c4cdec', muted: '#7d82b0',
+    gold: '#ffcc4a', teal: '#40e0cc', coral: '#ff7070', violet: '#b888ff',
+    panel: 'rgba(34,34,84,0.92)', panelEdge: '#7a6ec8', dark: 'rgba(10,12,36,0.86)', darkEdge: '#3c3c78',
+  };
+  const STAR_COL = [PAL.gold, PAL.teal, PAL.coral, PAL.violet];
+  const KIND_SCALE = [0.6, 0.78, 0.96];
+  const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21];
+
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const FONT = 'SPSans, "DejaVu Sans", Verdana, sans-serif';
+  const TFONT = 'SPSerif, "DejaVu Serif", Georgia, serif';
+
+  // ------------------------------------------------------------------ save data
+  const store = (() => { try { return window.localStorage; } catch (e) { return null; } })();
+  const Save = {
+    get(k, d) { const v = store && store.getItem('sp_' + k); return v == null ? d : +v; },
+    set(k, v) { if (store) store.setItem('sp_' + k, String(v)); },
+    island(i) { return this.get('log_' + i, 0); },
+    recordIsland(i) { const n = this.island(i) + 1; this.set('log_' + i, n); return n === 1; },
+    found() { let n = 0; for (let i = 0; i < 8; i++) if (this.island(i) > 0) n++; return n; },
+  };
+
+  // ------------------------------------------------------------------ assets
+  const IMG_NAMES = ['bg_sky', 'logo', 'canoe', 'sea_strip', 'card', 'cloud', 'halo', 'ring', 'line', 'particle', 'sparkle',
+    'icon_night', 'icon_sky', 'icon_192'];
+  for (let i = 0; i < 4; i++) IMG_NAMES.push('star_' + i);
+  for (let i = 0; i < 8; i++) IMG_NAMES.push('island_' + i);
+  for (let i = 0; i < 14; i++) IMG_NAMES.push('charm_' + i);
+  const SND_NAMES = ['link', 'unlink', 'click', 'tick', 'invalid', 'score', 'pure', 'sail', 'sky', 'charm', 'island', 'lost', 'win', 'music_loop'];
+  const IMG = {};
+  let loaded = 0;
+  const total = IMG_NAMES.length;
+
+  function loadImages(done) {
+    IMG_NAMES.forEach(n => {
+      const im = new Image();
+      im.onload = im.onerror = () => { loaded++; if (loaded === total) done(); };
+      im.src = 'assets/' + n + (n === 'bg_sky' ? '.jpg' : '.png');
+      IMG[n] = im;
+    });
+  }
+
+  // ------------------------------------------------------------------ audio (WebAudio, starts on first tap)
+  const Audio = {
+    ctx: null, buffers: {}, musicSrc: null, musicGain: null, sfxGain: null, muted: Save.get('mute', 0) === 1,
+    init() {
+      if (this.ctx) return;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC();
+      this.sfxGain = this.ctx.createGain(); this.sfxGain.connect(this.ctx.destination);
+      this.musicGain = this.ctx.createGain(); this.musicGain.gain.value = 0.35; this.musicGain.connect(this.ctx.destination);
+      this.applyMute();
+      SND_NAMES.forEach(n => {
+        fetch('assets/audio/' + n + '.mp3').then(r => r.arrayBuffer()).then(b => this.ctx.decodeAudioData(b)).then(buf => {
+          this.buffers[n] = buf;
+          if (n === 'music_loop') this.startMusic();
+        }).catch(() => {});
+      });
+    },
+    startMusic() {
+      if (!this.ctx || this.musicSrc || !this.buffers.music_loop) return;
+      const s = this.ctx.createBufferSource();
+      s.buffer = this.buffers.music_loop; s.loop = true; s.connect(this.musicGain); s.start();
+      this.musicSrc = s;
+    },
+    play(n, rate, vol) {
+      if (!this.ctx || !this.buffers[n]) return;
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      const s = this.ctx.createBufferSource();
+      s.buffer = this.buffers[n];
+      s.playbackRate.value = rate || (1 + (Math.random() - 0.5) * 0.06);
+      const g = this.ctx.createGain(); g.gain.value = vol == null ? 1 : vol;
+      s.connect(g); g.connect(this.sfxGain); s.start();
+    },
+    applyMute() { if (this.sfxGain) { this.sfxGain.gain.value = this.muted ? 0 : 1; this.musicGain.gain.value = this.muted ? 0 : 0.35; } },
+    toggle() { this.muted = !this.muted; Save.set('mute', this.muted ? 1 : 0); this.applyMute(); },
+  };
+  function haptic(ms) { if (!Audio.muted && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) {} }
+
+  // ------------------------------------------------------------------ tiny tween / timer system
+  const Ease = {
+    outCubic: t => 1 - Math.pow(1 - t, 3),
+    inOutCubic: t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2,
+    outBack: t => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); },
+    linear: t => t,
+  };
+  let tweens = [], timers = [];
+  function tween(dur, fn, ease, done) { tweens.push({ t: 0, dur, fn, ease: ease || Ease.outCubic, done }); }
+  function after(delay, fn) { timers.push({ t: delay, fn }); }
+
+  // ------------------------------------------------------------------ fx: particles, floating text, shake, flash
+  let particles = [], floats = [], shake = 0, flash = null;
+  function burst(x, y, n, colour, sparkle, speed) {
+    speed = speed || 520;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, v = speed * (0.35 + Math.random() * 0.65);
+      particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.45 + Math.random() * 0.4, t: 0,
+        size: 16 + Math.random() * 28, colour, sparkle: !!sparkle, rot: Math.random() * 6 });
+    }
+  }
+  function flyTo(x, y, tx, ty, colour, delay) {
+    particles.push({ x, y, fx: x, fy: y, tx, ty, mx: (x + tx) / 2 + (Math.random() - 0.5) * 300, my: Math.min(y, ty) - 120 - Math.random() * 120,
+      t: -(delay || 0), life: 0.6, size: 40, colour, sparkle: true, fly: true, rot: 0 });
+  }
+  function floatText(text, x, y, colour, size) { floats.push({ text, x, y, colour, size: size || 64, t: 0 }); }
+
+  // ------------------------------------------------------------------ game state
+  let screen = 'loading';         // loading, title, play, arrive, pick, over, logbook
+  let run = null, chain = [], dragging = false, busy = false;
+  let preview = null;             // live score of the chain being drawn
+  let shown = { points: 0, mult: 0, miles: 0, xmult: 1, label: 'Drag through 3+ touching stars' };
+  let dispMiles = 0;              // canoe progress shown (tweened)
+  let cellFx = [];                // per cell: { pop, appear }
+  let cloudAlpha = [];
+  let offerIds = [], arrive = null, overInfo = null, newBest = false;
+  let tooltip = null, tutorial = false, banner = null;
+  let pointer = { x: 0, y: 0, down: false };
+  let idle = 0, hintChain = null;
+  let charmWiggle = new Array(SP.MAX_CHARMS).fill(0);
+  let time = 0;
+
+  function cellCentre(i) { return { x: BX + (i % SP.COLS) * CELL + CELL / 2, y: BY + Math.floor(i / SP.COLS) * CELL + CELL / 2 }; }
+  function resetCellFx() {
+    cellFx = []; cloudAlpha = [];
+    for (let i = 0; i < SP.COLS * SP.ROWS; i++) { cellFx.push({ pop: 0, appear: 1 }); cloudAlpha.push(run && run.clouds[i] ? 1 : 0); }
+  }
+  function appearAll(stagger) {
+    for (let i = 0; i < cellFx.length; i++) {
+      const f = cellFx[i]; f.appear = 0;
+      const d = stagger ? (i % SP.COLS + Math.floor(i / SP.COLS)) * 0.035 : 0;
+      after(d, () => tween(0.35, k => f.appear = k, Ease.outBack));
+    }
+  }
+
+  function startRun() {
+    run = SP.newRun();
+    chain = []; busy = false; preview = null; dispMiles = 0; hintChain = null; idle = 0;
+    shown = { points: 0, mult: 0, miles: 0, xmult: 1, label: 'Drag through 3+ touching stars' };
+    resetCellFx(); appearAll(true);
+    screen = 'play';
+    Save.set('runs', Save.get('runs', 0) + 1);
+    showBanner('Island 1 of 8', SP.ISLANDS[0].name);
+    if (!Save.get('tut', 0)) tutorial = true;
+  }
+
+  function showBanner(title, sub) {
+    banner = { title, sub, t: 0 };
+  }
+
+  // ------------------------------------------------------------------ input
+  function toLogical(e) {
+    const r = canvas.getBoundingClientRect();
+    const sx = r.width ? W / r.width : 1, sy = r.height ? H / r.height : 1;
+    return { x: (e.clientX - (r.left || 0)) * sx, y: (e.clientY - (r.top || 0)) * sy };
+  }
+  let buttons = [], pressedBtn = null;
+  function hitButton(p) {
+    for (let i = buttons.length - 1; i >= 0; i--) {
+      const b = buttons[i];
+      if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) return b;
+    }
+    return null;
+  }
+  function cellAt(p, strict) {
+    const c = Math.floor((p.x - BX) / CELL), r = Math.floor((p.y - BY) / CELL);
+    if (c < 0 || c >= SP.COLS || r < 0 || r >= SP.ROWS) return -1;
+    const i = r * SP.COLS + c, cc = cellCentre(i);
+    const d = Math.hypot(p.x - cc.x, p.y - cc.y);
+    return d <= CELL * (strict ? 0.5 : 0.42) ? i : -1;   // a small dead zone makes diagonal drags easy
+  }
+  function onDown(e) {
+    Audio.init();
+    const p = toLogical(e);
+    pointer = { x: p.x, y: p.y, down: true };
+    idle = 0; hintChain = null;
+    const b = hitButton(p);
+    if (b) { pressedBtn = b; return; }
+    if (screen === 'play' && !busy && !tutorial && !tooltip) {
+      const i = cellAt(p, true);
+      if (i >= 0 && !run.clouds[i]) {
+        chain = [i]; dragging = true;
+        Audio.play('link', semis(0), 0.7);
+        cellFx[i].pop = 1;
+        updatePreview();
+      }
+    }
+  }
+  function onMove(e) {
+    const p = toLogical(e);
+    pointer.x = p.x; pointer.y = p.y;
+    if (!dragging) return;
+    const i = cellAt(p, false);
+    if (i < 0) return;
+    if (chain.length >= 2 && i === chain[chain.length - 2]) {         // drag back to undo the last link
+      chain.pop();
+      Audio.play('unlink', 1, 0.5);
+      updatePreview();
+    } else if (SP.canExtend(run, chain, i)) {
+      chain.push(i);
+      cellFx[i].pop = 1;
+      Audio.play('link', semis(chain.length - 1), 0.7);
+      haptic(8);
+      updatePreview();
+    }
+  }
+  function onUp(e) {
+    pointer.down = false;
+    if (pressedBtn) {
+      const b = hitButton(toLogical(e));
+      if (b && b.id === pressedBtn.id && b.on) { Audio.play('click'); b.on(); }
+      pressedBtn = null;
+      return;
+    }
+    if (tooltip) { tooltip = null; return; }
+    if (!dragging) return;
+    dragging = false;
+    if (chain.length >= SP.MIN_CHAIN) commit();
+    else {
+      if (chain.length > 0) { Audio.play('invalid', 1, 0.7); shake = Math.max(shake, 0.35); }
+      chain = []; preview = null;
+      shown.label = 'Link at least 3 stars';
+    }
+  }
+  function semis(n) { return Math.pow(2, PENTA[Math.min(n, PENTA.length - 1)] / 12); }
+  function updatePreview() {
+    preview = SP.score(run, chain);
+    shown = { points: preview.points, mult: preview.mult, miles: preview.miles, xmult: preview.xmult, label: preview.label };
+  }
+
+  canvas.addEventListener('pointerdown', e => { e.preventDefault(); try { canvas.setPointerCapture(e.pointerId); } catch (x) {} onDown(e); });
+  canvas.addEventListener('pointermove', e => { e.preventDefault(); onMove(e); });
+  canvas.addEventListener('pointerup', e => { e.preventDefault(); onUp(e); });
+  canvas.addEventListener('pointercancel', e => { dragging = false; chain = []; preview = null; pressedBtn = null; });
+  window.addEventListener('keydown', e => { if (e.key === 'm') Audio.toggle(); });
+
+  // ------------------------------------------------------------------ playing a chain
+  function commit() {
+    busy = true;
+    const played = chain.slice();
+    const stars = played.map(i => Object.assign({}, run.board[i]));
+    const centres = played.map(cellCentre);
+    const out = SP.play(run, played);
+    const r = out.result, notes = r.notes;
+    chain = []; preview = null;
+    shown = { points: 0, mult: r.mult, miles: 0, xmult: r.xmult, label: r.label };
+    played.forEach(i => { cellFx[i].appear = 0; cellFx[i].ghost = true; });
+    // 1) stars pop one by one, points tally up
+    stars.forEach((st, k) => after(k * 0.07, () => {
+      const c = centres[k];
+      shown.points = Math.round(r.points * (k + 1) / stars.length);
+      burst(c.x, c.y, 10, STAR_COL[st.colour], true);
+      Audio.play('tick', semis(k), 0.6);
+    }));
+    const t1 = stars.length * 0.07 + 0.1;
+    // 2) charms that helped wiggle, the multiplier lands
+    after(t1, () => {
+      shown.points = r.points;
+      notes.forEach(id => { const slot = run.charms.indexOf(id); if (slot >= 0) charmWiggle[slot] = 1; });
+      if (r.pure) { Audio.play('pure'); flash = { colour: STAR_COL[stars[0].colour], t: 0 }; shake = 0.8; haptic(40); }
+      else Audio.play('score');
+      shown.miles = r.miles;
+      floatText('+' + r.miles + ' miles', 540, 650, r.pure ? PAL.gold : PAL.cream, r.miles >= 1000 ? 84 : 66);
+    });
+    // 3) the light flies to the canoe and it sails
+    after(t1 + 0.25, () => {
+      const cx = canoeX(Math.min(1, run.miles / SP.ISLANDS[run.island].target)), cy = 400;
+      centres.forEach((c, k) => flyTo(c.x, c.y, cx, cy, STAR_COL[stars[k].colour], k * 0.04));
+    });
+    after(t1 + 0.75, () => {
+      Audio.play('sail', 1, 0.6);
+      const from = dispMiles, to = out.reached ? SP.ISLANDS[run.island].target : run.miles;
+      tween(0.7, k => dispMiles = from + (to - from) * k, Ease.inOutCubic);
+      for (let i = 0; i < cellFx.length; i++) {
+        const want = run.clouds[i] ? 1 : 0, f0 = cloudAlpha[i];
+        if (want !== f0) tween(0.4, k => cloudAlpha[i] = f0 + (want - f0) * k);
+      }
+      played.forEach((i, k) => { cellFx[i].ghost = false; after(k * 0.04, () => tween(0.35, kk => cellFx[i].appear = kk, Ease.outBack)); });
+    });
+    after(t1 + 1.6, () => {
+      if (out.reached) reachIsland(out);
+      else if (out.lost) endRun(false);
+      else { busy = false; shown.label = run.nightsLeft === 1 ? 'Last night! Make it count' : 'Pick your next stars'; }
+    });
+  }
+
+  function reachIsland(out) {
+    const i = run.island;
+    const first = Save.recordIsland(i);
+    Audio.play('island'); haptic(60);
+    burst(canoeX(1), 400, 40, PAL.gold, true, 700);
+    if (run.won) { after(0.6, () => endRun(true)); return; }
+    arrive = { island: i, first, bonus: out.bonus, nightsLeft: run.nightsLeft, t: 0 };
+    after(0.5, () => { screen = 'arrive'; busy = false; });
+  }
+
+  function goToPick() {
+    offerIds = SP.offers(run);
+    screen = 'pick';
+  }
+
+  function pickCharm(id) {
+    if (id != null) Audio.play('charm');
+    SP.pickCharm(run, id);
+    dispMiles = 0; busy = false; chain = [];
+    resetCellFx(); appearAll(true);
+    screen = 'play';
+    shown = { points: 0, mult: 0, miles: 0, xmult: 1, label: 'Steer for ' + SP.ISLANDS[run.island].name };
+    showBanner('Island ' + (run.island + 1) + ' of 8', SP.ISLANDS[run.island].name);
+  }
+
+  function endRun(won) {
+    busy = false;
+    const best = Save.get('best', 0);
+    newBest = run.score > best;
+    if (newBest) Save.set('best', run.score);
+    Save.set('bestIsland', Math.max(Save.get('bestIsland', 0), won ? 8 : run.island));
+    overInfo = { won, score: run.score, islands: won ? 8 : run.island, where: SP.ISLANDS[run.island].name, best: Math.max(best, run.score), bestChain: run.bestChain };
+    Audio.play(won ? 'win' : 'lost');
+    if (won) { flash = { colour: PAL.gold, t: 0 }; for (let k = 0; k < 5; k++) after(k * 0.2, () => burst(200 + Math.random() * 680, 500 + Math.random() * 600, 30, STAR_COL[k % 4], true, 800)); }
+    screen = 'over';
+  }
+
+  function useFreshSky() {
+    if (busy || !run || run.freshSkies <= 0) return;
+    SP.freshSky(run);
+    Audio.play('sky');
+    chain = []; preview = null;
+    resetCellFx(); appearAll(true);
+    shown.label = 'A fresh sky rises';
+  }
+
+  // ------------------------------------------------------------------ drawing helpers
+  function rr(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+  function panel(x, y, w, h, dark, r) {
+    r = r || 40;
+    ctx.fillStyle = 'rgba(0,0,0,0.35)'; rr(x, y + 6, w, h, r); ctx.fill();
+    ctx.fillStyle = dark ? PAL.darkEdge : PAL.panelEdge; rr(x, y, w, h, r); ctx.fill();
+    ctx.fillStyle = dark ? PAL.dark : PAL.panel; rr(x + 6, y + 6, w - 12, h - 12, r - 6); ctx.fill();
+  }
+  function text(str, x, y, size, colour, align, font, outline) {
+    ctx.font = size + 'px ' + (font || FONT);
+    ctx.textAlign = align || 'center';
+    ctx.textBaseline = 'middle';
+    if (outline !== false) { ctx.lineWidth = Math.max(4, size / 7); ctx.strokeStyle = PAL.ink; ctx.lineJoin = 'round'; ctx.strokeText(str, x, y); }
+    ctx.fillStyle = colour; ctx.fillText(str, x, y);
+  }
+  function wrap(str, x, y, maxW, size, colour, lineH, align) {
+    ctx.font = size + 'px ' + FONT;
+    const words = str.split(' '); let line = '', yy = y;
+    const lines = [];
+    for (const w of words) {
+      const test = line ? line + ' ' + w : w;
+      if (ctx.measureText(test).width > maxW && line) { lines.push(line); line = w; } else line = test;
+    }
+    if (line) lines.push(line);
+    lines.forEach(l => { text(l, x, yy, size, colour, align || 'center', FONT, false); yy += lineH || size * 1.3; });
+    return lines.length;
+  }
+  function button(id, x, y, w, h, label, colour, onClick, size, disabled) {
+    const pressed = pressedBtn && pressedBtn.id === id && pointer.down;
+    const yy = y + (pressed ? 6 : 0);
+    ctx.globalAlpha = disabled ? 0.45 : 1;
+    ctx.fillStyle = 'rgba(0,0,0,0.35)'; rr(x, y + 10, w, h, Math.min(40, h / 2)); ctx.fill();
+    ctx.fillStyle = shadeHex(colour, -0.35); rr(x, yy + 6, w, h - 6, Math.min(40, h / 2)); ctx.fill();
+    ctx.fillStyle = colour; rr(x, yy, w, h - 10, Math.min(40, h / 2)); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.25)'; rr(x + 12, yy + 6, w - 24, (h - 10) * 0.32, 14); ctx.fill();
+    text(label, x + w / 2, yy + (h - 10) / 2 + 2, size || 48, '#fff', 'center', FONT, true);
+    ctx.globalAlpha = 1;
+    buttons.push({ id, x, y, w, h, on: disabled ? null : onClick });
+  }
+  function shadeHex(hex, k) {
+    const n = parseInt(hex.slice(1), 16);
+    let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+    const f = v => Math.max(0, Math.min(255, Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k)));
+    return 'rgb(' + f(r) + ',' + f(g) + ',' + f(b) + ')';
+  }
+  function img(name, x, y, w, h, alpha, rot) {
+    const im = IMG[name];
+    if (!im || !im.width) return;
+    ctx.save();
+    if (alpha != null) ctx.globalAlpha = alpha;
+    ctx.translate(x, y); if (rot) ctx.rotate(rot);
+    ctx.drawImage(im, -w / 2, -h / 2, w, h);
+    ctx.restore();
+  }
+  function canoeX(p) { return 190 + p * 660; }
+
+  // ------------------------------------------------------------------ screens
+  function drawBackground() {
+    if (IMG.bg_sky && IMG.bg_sky.width) ctx.drawImage(IMG.bg_sky, 0, 0, W, H);
+    else { ctx.fillStyle = '#10123a'; ctx.fillRect(0, 0, W, H); }
+  }
+
+  function drawHud() {
+    panel(30, 30, 1020, 200, false);
+    const isl = SP.ISLANDS[run.island];
+    text('ISLAND ' + (run.island + 1) + ' OF 8', 70, 80, 34, PAL.teal, 'left');
+    text(isl.name, 70, 140, 62, PAL.cream, 'left', TFONT);
+    text('SCORE', 860, 80, 30, PAL.soft, 'right');
+    text(String(run.score), 860, 135, 52, PAL.gold, 'right');
+    // nights as moons
+    const totalNights = run.nightsLeft + run.nightsUsed;
+    for (let n = 0; n < totalNights; n++) {
+      const used = n < run.nightsUsed;
+      img('icon_night', 92 + n * 64, 196, 54, 54, used ? 0.25 : 1);
+    }
+    text(run.nightsLeft + (run.nightsLeft === 1 ? ' night left' : ' nights left'), 110 + totalNights * 64, 196, 30,
+      run.nightsLeft <= 1 ? PAL.coral : PAL.soft, 'left', FONT, false);
+    button('mute', 900, 50, 130, 110, Audio.muted ? 'OFF' : 'ON', Audio.muted ? '#6b6f99' : '#2fb6a6', () => Audio.toggle(), 34);
+    text('SOUND', 965, 186, 22, PAL.soft, 'center', FONT, false);
+  }
+
+  function drawSea() {
+    const x0 = 40, y0 = 250;
+    img('sea_strip', x0 + 500, y0 + 125, 1000, 250);
+    const isl = run.island;
+    if (isl > 0) img('island_' + (isl - 1), 110, y0 + 150, 140, 140, 0.8);
+    const bob = Math.sin(time * 2.2) * 6;
+    img('island_' + isl, 960, y0 + 145 + Math.sin(time * 1.3) * 2, 170, 170);
+    const p = Math.min(1, dispMiles / SP.ISLANDS[isl].target);
+    img('canoe', canoeX(p), y0 + 140 + bob, 190, 190, 1, Math.sin(time * 1.7) * 0.04);
+    // wake
+    ctx.strokeStyle = 'rgba(200,230,255,0.35)'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(canoeX(0) - 40, y0 + 205); ctx.lineTo(canoeX(p) - 80, y0 + 205 + bob * 0.3); ctx.stroke();
+    text(Math.floor(dispMiles) + ' / ' + SP.ISLANDS[isl].target + ' miles', 540, y0 + 40, 40, PAL.cream);
+  }
+
+  function drawScorePanel() {
+    panel(40, 520, 1000, 180, true, 36);
+    const s = shown;
+    text(s.label, 540, 568, 42, preview && !preview.valid ? PAL.soft : PAL.gold);
+    // points x mult = miles
+    ctx.fillStyle = '#1f8f86'; rr(90, 612, 250, 72, 24); ctx.fill();
+    text(String(s.points), 215, 649, 48, '#fff');
+    text('x', 370, 646, 48, PAL.gold);
+    ctx.fillStyle = '#c4505a'; rr(400, 612, 250, 72, 24); ctx.fill();
+    text(String(s.mult), 525, 649, 48, '#fff');
+    if (s.xmult > 1) {
+      ctx.fillStyle = PAL.gold; rr(600, 594, 84, 50, 20); ctx.fill();
+      text('x' + s.xmult, 642, 620, 34, PAL.ink, 'center', FONT, false);
+    }
+    text('=', 700, 646, 48, PAL.gold);
+    text(String(s.miles), 860, 649, 58, PAL.gold);
+    text('miles', 860, 694, 24, PAL.soft, 'center', FONT, false);
+  }
+
+  function drawBoard() {
+    // linked lines first (under the stars)
+    const pts = chain.map(cellCentre);
+    if (pts.length) {
+      ctx.save();
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      const c0 = STAR_COL[run.board[chain[0]].colour];
+      for (const [w, a] of [[30, 0.18], [16, 0.45], [7, 1]]) {
+        ctx.strokeStyle = a === 1 ? '#ffffff' : c0; ctx.globalAlpha = a; ctx.lineWidth = w;
+        ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
+        for (let k = 1; k < pts.length; k++) ctx.lineTo(pts[k].x, pts[k].y);
+        if (dragging) ctx.lineTo(pointer.x, pointer.y);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    // idle hint: a dotted suggestion after a few quiet seconds
+    if (hintChain && !dragging && !busy) {
+      const hp = hintChain.map(cellCentre);
+      ctx.save(); ctx.setLineDash([14, 18]); ctx.lineDashOffset = -time * 60;
+      ctx.strokeStyle = 'rgba(255,255,255,' + (0.35 + 0.25 * Math.sin(time * 4)) + ')'; ctx.lineWidth = 10; ctx.lineCap = 'round';
+      ctx.beginPath(); hp.forEach((p, k) => k ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke(); ctx.restore();
+    }
+    for (let i = 0; i < SP.COLS * SP.ROWS; i++) {
+      const st = run.board[i], f = cellFx[i], c = cellCentre(i);
+      if (f.ghost) continue;
+      const inChain = chain.indexOf(i) >= 0;
+      const tw = 1 + 0.04 * Math.sin(time * 2.5 + i * 1.7);
+      const pop = 1 + 0.25 * f.pop;
+      const s = CELL * KIND_SCALE[st.kind] * tw * pop * Math.max(0, f.appear) * (inChain ? 1.08 : 1);
+      if (st.kind === 2) img('halo', c.x, c.y, s * 1.25, s * 1.25, 0.55 + 0.25 * Math.sin(time * 3 + i), time * 0.4);
+      if (inChain) img('ring', c.x, c.y, CELL * 1.0, CELL * 1.0, 0.95);
+      img('star_' + st.colour, c.x, c.y, s, s, run.clouds[i] ? 0.35 : 1);
+      if (cloudAlpha[i] > 0.01) img('cloud', c.x + Math.sin(time + i) * 6, c.y, CELL * 1.08, CELL * 1.08, cloudAlpha[i] * 0.95);
+    }
+  }
+
+  function drawCharmsBar() {
+    for (let k = 0; k < SP.MAX_CHARMS; k++) {
+      const x = 50 + k * 132, y = 1770;
+      ctx.fillStyle = 'rgba(10,12,36,0.7)'; rr(x, y, 120, 120, 30); ctx.fill();
+      const id = run.charms[k];
+      if (id != null) {
+        const w = charmWiggle[k];
+        img('charm_' + id, x + 60, y + 60, 104 * (1 + 0.2 * w), 104 * (1 + 0.2 * w), 1, Math.sin(w * 18) * 0.25 * w);
+        buttons.push({ id: 'charm' + k, x, y, w: 120, h: 120, on: () => { tooltip = SP.CHARMS[id]; } });
+      } else { ctx.strokeStyle = 'rgba(196,205,236,0.25)'; ctx.lineWidth = 3; rr(x + 8, y + 8, 104, 104, 24); ctx.stroke(); }
+    }
+    const n = run.freshSkies;
+    button('sky', 720, 1770, 320, 120, '', n > 0 ? '#2a7fb8' : '#555a85', useFreshSky, 34, n <= 0 || busy);
+    img('icon_sky', 780, 1822, 76, 76, n > 0 ? 1 : 0.5);
+    text('Fresh sky', 920, 1806, 32, '#fff');
+    text(n + ' left', 920, 1848, 26, PAL.cream, 'center', FONT, false);
+  }
+
+  function drawPlay() {
+    drawHud(); drawSea(); drawScorePanel(); drawBoard(); drawCharmsBar();
+    if (banner) {
+      const b = banner, a = b.t < 0.3 ? b.t / 0.3 : (b.t > 1.6 ? Math.max(0, 1 - (b.t - 1.6) / 0.4) : 1);
+      if (a > 0) {
+        ctx.save(); ctx.globalAlpha = dragging ? a * 0.15 : a;
+        panel(90, 510, 900, 200, false);
+        text(b.title, 540, 562, 36, PAL.teal);
+        text(b.sub, 540, 634, 70, PAL.cream, 'center', TFONT);
+        ctx.restore();
+      }
+    }
+    if (tutorial) {
+      ctx.fillStyle = 'rgba(5,6,20,0.7)'; ctx.fillRect(0, 0, W, H);
+      panel(90, 480, 900, 1020, false);
+      text('How to sail', 540, 560, 64, PAL.gold, 'center', TFONT);
+      let ty = 660;
+      ty += 54 * wrap('Drag one thumb across 3 to 8 touching stars. Each chain is one night of sailing.', 540, ty, 780, 38, PAL.cream, 54) + 24;
+      ty += 54 * wrap('Points x Mult = miles. Each star after the third adds +1 Mult, and so does each link between two stars of the same colour.', 540, ty, 780, 38, PAL.cream, 54) + 24;
+      ty += 54 * wrap('4 or more stars of one colour make a pure constellation: x2!', 540, ty, 780, 38, PAL.gold, 54) + 24;
+      wrap('Reach each island before your nights run out.', 540, ty, 780, 38, PAL.teal, 54);
+      button('tut', 340, 1360, 400, 110, "Let's sail", '#e0963a', () => { tutorial = false; Save.set('tut', 1); }, 46);
+    }
+    if (tooltip) {
+      ctx.fillStyle = 'rgba(5,6,20,0.55)'; ctx.fillRect(0, 0, W, H);
+      panel(140, 1300, 800, 420, false);
+      img('charm_' + tooltip.id, 540, 1400, 140, 140);
+      text(tooltip.name, 540, 1510, 52, PAL.gold, 'center', TFONT);
+      wrap(tooltip.desc, 540, 1580, 700, 38, PAL.cream, 50);
+      text('Tap anywhere to close', 540, 1680, 26, PAL.soft, 'center', FONT, false);
+    }
+  }
+
+  function drawTitle() {
+    img('logo', 540, 380 + Math.sin(time * 1.5) * 8, 900, 300);
+    text('Steer a voyaging canoe by the stars', 540, 560, 40, PAL.cream, 'center', FONT, false);
+    // a little constellation that links itself
+    const pts = [[260, 820], [400, 720], [560, 800], [700, 690], [840, 780]];
+    const k = (time * 0.6) % 1.6;
+    ctx.save(); ctx.strokeStyle = 'rgba(230,240,255,0.8)'; ctx.lineWidth = 8; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+    const seg = Math.min(4, k * 4 / 1.0);
+    for (let s = 1; s <= Math.floor(seg); s++) ctx.lineTo(pts[s][0], pts[s][1]);
+    const fr = seg - Math.floor(seg);
+    if (Math.floor(seg) < 4) { const a = pts[Math.floor(seg)], b = pts[Math.floor(seg) + 1]; ctx.lineTo(a[0] + (b[0] - a[0]) * fr, a[1] + (b[1] - a[1]) * fr); }
+    ctx.stroke(); ctx.restore();
+    pts.forEach((p, i) => img('star_' + (i % 4), p[0], p[1], 130 + 8 * Math.sin(time * 3 + i), 130 + 8 * Math.sin(time * 3 + i)));
+    img('canoe', 540, 1080 + Math.sin(time * 2) * 10, 420, 420, 1, Math.sin(time * 1.5) * 0.05);
+    panel(190, 1290, 700, 150, true);
+    text('Best score  ' + Save.get('best', 0), 540, 1335, 40, PAL.gold);
+    text('Islands in your logbook  ' + Save.found() + ' / 8', 540, 1395, 34, PAL.soft, 'center', FONT, false);
+    button('play', 290, 1480, 500, 150, 'SET SAIL', '#e0963a', startRun, 64);
+    button('book', 340, 1660, 400, 110, 'Logbook', '#4a5ab0', () => { screen = 'logbook'; }, 44);
+    button('mute', 900, 50, 130, 110, Audio.muted ? 'OFF' : 'ON', Audio.muted ? '#6b6f99' : '#2fb6a6', () => Audio.toggle(), 34);
+  }
+
+  function drawArrive() {
+    drawPlay();
+    ctx.fillStyle = 'rgba(5,6,20,0.72)'; ctx.fillRect(0, 0, W, H);
+    const a = arrive;
+    panel(90, 420, 900, 1000, false);
+    text('LAND HO!', 540, 500, 44, PAL.teal);
+    img('island_' + a.island, 540, 700, 340 + 10 * Math.sin(time * 2), 340 + 10 * Math.sin(time * 2));
+    text(SP.ISLANDS[a.island].name, 540, 910, 76, PAL.cream, 'center', TFONT);
+    if (a.first) { ctx.fillStyle = PAL.gold; rr(330, 960, 420, 64, 30); ctx.fill(); text('New in your logbook!', 540, 993, 32, PAL.ink, 'center', FONT, false); }
+    text(a.nightsLeft > 0 ? a.nightsLeft + (a.nightsLeft === 1 ? ' night' : ' nights') + ' to spare: +' + a.bonus + ' score' : 'Made it on the last night!', 540, 1090, 38, PAL.gold);
+    text('Score ' + run.score, 540, 1160, 44, PAL.cream);
+    button('pickgo', 290, 1250, 500, 130, 'Choose a charm', '#e0963a', goToPick, 48);
+  }
+
+  function drawPick() {
+    drawPlay();
+    ctx.fillStyle = 'rgba(5,6,20,0.78)'; ctx.fillRect(0, 0, W, H);
+    text('Choose a charm', 540, 360, 72, PAL.gold, 'center', TFONT);
+    const full = run.charms.length >= SP.MAX_CHARMS;
+    wrap(full ? 'Your bag holds 5. A new charm replaces your oldest: ' + SP.CHARMS[run.charms[0]].name + '.'
+              : 'Charms change how your chains score. You can hold 5.', 540, 450, 900, 34, PAL.soft, 44);
+    offerIds.forEach((id, k) => {
+      const x = 50 + k * 336, y = 560, cw = 312, ch = 640;
+      const ch_ = SP.CHARMS[id];
+      ctx.fillStyle = 'rgba(0,0,0,0.4)'; rr(x, y + 10, cw, ch, 36); ctx.fill();
+      ctx.fillStyle = '#d6ba78'; rr(x, y, cw, ch, 36); ctx.fill();
+      ctx.fillStyle = '#242256'; rr(x + 10, y + 10, cw - 20, ch - 20, 28); ctx.fill();
+      img('charm_' + id, x + cw / 2, y + 150 + Math.sin(time * 2 + k) * 6, 190, 190);
+      const words = ch_.name.split(' ');
+      if (ctx.measureText && words.length > 1 && ch_.name.length > 12) {
+        text(words.slice(0, Math.ceil(words.length / 2)).join(' '), x + cw / 2, y + 300, 38, PAL.gold, 'center', TFONT);
+        text(words.slice(Math.ceil(words.length / 2)).join(' '), x + cw / 2, y + 346, 38, PAL.gold, 'center', TFONT);
+      } else text(ch_.name, x + cw / 2, y + 320, 38, PAL.gold, 'center', TFONT);
+      wrap(ch_.desc, x + cw / 2, y + 420, cw - 50, 30, PAL.cream, 40);
+      button('offer' + k, x + 36, y + ch - 130, cw - 72, 100, 'Take', '#2fb6a6', () => pickCharm(id), 42);
+    });
+    button('skip', 390, 1300, 300, 100, 'Skip', '#555a85', () => pickCharm(null), 40);
+  }
+
+  function drawOver() {
+    if (run) drawPlay();
+    ctx.fillStyle = 'rgba(5,6,20,0.8)'; ctx.fillRect(0, 0, W, H);
+    const o = overInfo;
+    panel(90, 380, 900, 1180, false);
+    text(o.won ? 'HOME AT DAWN!' : 'LOST AT SEA', 540, 470, 72, o.won ? PAL.gold : PAL.coral, 'center', TFONT);
+    img(o.won ? 'island_7' : 'canoe', 540, 700, 340, 340, o.won ? 1 : 0.85, o.won ? 0 : 0.25 + Math.sin(time * 2) * 0.05);
+    wrap(o.won ? 'You read every star and reached Dawn Harbour.' : 'The nights ran out before ' + o.where + '.', 540, 910, 760, 38, PAL.cream, 50);
+    text('Islands reached  ' + o.islands + ' / 8', 540, 1030, 42, PAL.soft);
+    text('Score  ' + o.score, 540, 1110, 64, PAL.gold);
+    text('Best chain  ' + o.bestChain + ' miles', 540, 1180, 34, PAL.soft, 'center', FONT, false);
+    text('Best score  ' + o.best, 540, 1236, 34, PAL.soft, 'center', FONT, false);
+    if (newBest) { ctx.save(); ctx.translate(540, 1296); ctx.rotate(-0.04); ctx.fillStyle = PAL.coral; rr(-110, -36, 220, 72, 30); ctx.fill(); text('NEW BEST!', 0, 0, 34, '#fff'); ctx.restore(); }
+    button('retry', 150, 1370, 380, 130, 'Sail again', '#e0963a', startRun, 46);
+    button('menu', 560, 1370, 370, 130, 'Menu', '#4a5ab0', () => { screen = 'title'; }, 46);
+  }
+
+  function drawLogbook() {
+    text('Logbook', 540, 200, 84, PAL.gold, 'center', TFONT);
+    text('Islands your canoe has reached', 540, 290, 36, PAL.soft, 'center', FONT, false);
+    for (let i = 0; i < 8; i++) {
+      const x = 80 + (i % 2) * 470, y = 360 + Math.floor(i / 2) * 330;
+      panel(x, y, 450, 300, true, 34);
+      const n = Save.island(i);
+      if (n > 0) img('island_' + i, x + 225, y + 120, 190, 190);
+      else { ctx.save(); ctx.filter = 'brightness(0)'; img('island_' + i, x + 225, y + 120, 190, 190, 0.5); ctx.restore(); }
+      text(n > 0 ? SP.ISLANDS[i].name : '???', x + 225, y + 238, 38, n > 0 ? PAL.cream : PAL.muted, 'center', TFONT);
+      text(n > 0 ? 'reached ' + n + 'x' : 'not yet', x + 225, y + 276, 26, PAL.soft, 'center', FONT, false);
+    }
+    text(Save.found() + ' of 8 found. Runs played: ' + Save.get('runs', 0), 540, 1720, 34, PAL.soft, 'center', FONT, false);
+    button('close', 340, 1770, 400, 110, 'Close', '#4a5ab0', () => { screen = 'title'; }, 44);
+  }
+
+  function drawFx() {
+    for (const p of particles) {
+      if (p.t < 0) continue;
+      const k = p.t / p.life;
+      if (p.fly) {
+        const t = Ease.inOutCubic(Math.min(1, k));
+        const ax = p.fx + (p.mx - p.fx) * t, ay = p.fy + (p.my - p.fy) * t, bx = p.mx + (p.tx - p.mx) * t, by = p.my + (p.ty - p.my) * t;
+        p.x = ax + (bx - ax) * t; p.y = ay + (by - ay) * t;
+      }
+      ctx.save(); ctx.globalAlpha = p.fly ? 1 : Math.max(0, 1 - k); ctx.globalCompositeOperation = 'lighter';
+      ctx.translate(p.x, p.y); ctx.rotate(p.rot + p.t * 6);
+      const s = p.size * (p.fly ? 1 - 0.4 * k : 1 - 0.5 * k);
+      const im = IMG[p.sparkle ? 'sparkle' : 'particle'];
+      if (im && im.width) ctx.drawImage(im, -s / 2, -s / 2, s, s);
+      ctx.restore();
+      ctx.save(); ctx.globalAlpha = (p.fly ? 0.9 : Math.max(0, 1 - k)) * 0.6; ctx.fillStyle = p.colour;
+      ctx.beginPath(); ctx.arc(p.x, p.y, s * 0.22, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    }
+    for (const f of floats) {
+      const k = f.t / 0.9;
+      ctx.save(); ctx.globalAlpha = Math.max(0, 1 - k * k);
+      const sc = f.t < 0.15 ? Ease.outBack(f.t / 0.15) : 1;
+      ctx.translate(f.x, f.y - 110 * Ease.outCubic(Math.min(1, k))); ctx.scale(sc, sc);
+      text(f.text, 0, 0, f.size, f.colour);
+      ctx.restore();
+    }
+    if (flash) {
+      ctx.save(); ctx.globalAlpha = 0.5 * Math.max(0, 1 - flash.t / 0.25); ctx.fillStyle = flash.colour; ctx.fillRect(0, 0, W, H); ctx.restore();
+    }
+  }
+
+  // ------------------------------------------------------------------ main loop
+  function update(dt) {
+    time += dt;
+    for (const t of tweens) { t.t += dt; const k = Math.min(1, t.t / t.dur); t.fn(t.ease(k)); if (k >= 1) t.dead = true; }
+    const doneT = tweens.filter(t => t.dead); tweens = tweens.filter(t => !t.dead); doneT.forEach(t => t.done && t.done());
+    for (const t of timers) { t.t -= dt; }
+    const due = timers.filter(t => t.t <= 0); timers = timers.filter(t => t.t > 0); due.forEach(t => t.fn());
+    for (const p of particles) {
+      p.t += dt;
+      if (!p.fly && p.t > 0) { p.vy += 900 * dt; p.x += p.vx * dt; p.y += p.vy * dt; }
+    }
+    particles = particles.filter(p => p.t < p.life);
+    floats.forEach(f => f.t += dt); floats = floats.filter(f => f.t < 0.9);
+    if (flash) { flash.t += dt; if (flash.t > 0.25) flash = null; }
+    shake = Math.max(0, shake - dt * 2.5);
+    cellFx.forEach(f => f.pop = Math.max(0, f.pop - dt * 5));
+    charmWiggle = charmWiggle.map(w => Math.max(0, w - dt * 2));
+    if (banner) { banner.t += dt; if (banner.t > 2.0) banner = null; }
+    if (screen === 'play' && !busy && !dragging && !tutorial && !tooltip) {
+      idle += dt;
+      if (idle > 6 && !hintChain) hintChain = SP.bestChain(run, 40);
+    }
+  }
+
+  function render() {
+    buttons = [];
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    drawBackground();
+    ctx.save();
+    if (shake > 0) ctx.translate((Math.random() - 0.5) * 40 * shake, (Math.random() - 0.5) * 40 * shake);
+    if (screen === 'loading') {
+      text('Star Path', 540, 860, 90, PAL.gold, 'center', TFONT);
+      ctx.fillStyle = PAL.darkEdge; rr(240, 960, 600, 30, 15); ctx.fill();
+      ctx.fillStyle = PAL.teal; rr(240, 960, 600 * loaded / total, 30, 15); ctx.fill();
+    } else if (screen === 'title') drawTitle();
+    else if (screen === 'play') drawPlay();
+    else if (screen === 'arrive') drawArrive();
+    else if (screen === 'pick') drawPick();
+    else if (screen === 'over') drawOver();
+    else if (screen === 'logbook') drawLogbook();
+    drawFx();
+    ctx.restore();
+  }
+
+  let last = 0, paused = false;
+  function frame(now) {
+    if (!paused) {
+      const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
+      last = now;
+      update(dt); render();
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function fit() {
+    const vw = window.innerWidth || W, vh = window.innerHeight || H;
+    const s = Math.min(vw / W, vh / H);
+    canvas.style.width = Math.floor(W * s) + 'px';
+    canvas.style.height = Math.floor(H * s) + 'px';
+  }
+  window.addEventListener('resize', fit);
+  fit();
+
+  // Keep a voyage in progress across a page update (the page reloads when a new version is published).
+  const hot = window.claude && window.claude.hot;
+  let pending = null, imagesReady = false;
+  if (hot && hot.snapshot) hot.snapshot(() => (run && screen !== 'title' && screen !== 'logbook')
+    ? { v: 1, screen, run: Object.assign({}, run, { rnd: null }), offerIds, arrive, overInfo, newBest } : { v: 1 });
+  function restore(d) {
+    if (!d || d.v !== 1 || !d.run) return;
+    run = Object.assign(d.run, { rnd: SP.mulberry32((Math.random() * 1e9) | 0) });
+    offerIds = d.offerIds || []; arrive = d.arrive; overInfo = d.overInfo; newBest = !!d.newBest;
+    chain = []; busy = false; preview = null; tutorial = false;
+    resetCellFx();
+    const target = SP.ISLANDS[run.island].target;
+    dispMiles = Math.min(run.miles, target);
+    screen = d.screen || 'play';
+    if (screen === 'play' && run.over) endRun(run.won);
+    else if (screen === 'play' && run.miles >= target) { arrive = { island: run.island, first: false, bonus: 0, nightsLeft: run.nightsLeft, t: 0 }; screen = 'arrive'; }
+    else if (screen === 'pick' && !offerIds.length) offerIds = SP.offers(run);
+    shown = { points: 0, mult: 0, miles: 0, xmult: 1, label: 'Steer for ' + SP.ISLANDS[run.island].name };
+  }
+  if (hot && hot.ready) hot.ready(d => { if (imagesReady) restore(d); else pending = d; });
+
+  function boot() {
+    loadImages(() => { screen = 'title'; imagesReady = true; if (pending) { restore(pending); pending = null; } });
+    requestAnimationFrame(frame);
+  }
+  const fontsReady = (window.FontFace && document.fonts) ? Promise.all([
+    new FontFace('SPSans', 'url(assets/fonts/DejaVuSans-Bold.ttf)').load().then(f => document.fonts.add(f)),
+    new FontFace('SPSerif', 'url(assets/fonts/DejaVuSerif-Bold.ttf)').load().then(f => document.fonts.add(f)),
+  ]).catch(() => {}) : Promise.resolve();
+  fontsReady.then(boot);
+
+  // Test hooks (used by the automated play test; harmless in the game)
+  window.__sp = {
+    get screen() { return screen; }, get run() { return run; }, get busy() { return busy; }, get buttons() { return buttons; },
+    get tutorial() { return tutorial; }, get chain() { return chain; },
+    cellCentre, step(dt, n) { for (let i = 0; i < (n || 1); i++) update(dt); render(); }, pause(v) { paused = v; }, render,
+  };
+})();
+
+</script>
+</body>
+</html>
