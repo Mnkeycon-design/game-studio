@@ -1,0 +1,8 @@
+{
+  "date": "2026-12-23",
+  "name": "Tiffin Rush",
+  "pitch": "Mumbai's dabbawalas race to deliver lunch. Flick lunchboxes onto three bicycles, match colours and number runs to multiply the tips, and send each bike off before its stack topples.",
+  "unity_folder": "Assets/TiffinRush",
+  "scene": "Assets/TiffinRush/Scenes/TiffinRush.unity",
+  "namespace": "TiffinRush"
+}
