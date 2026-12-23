@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Huddle Up</title>
+<meta name="claude:search" content="Huddle Up is a one-thumb, turn-based puzzle game about emperor penguins keeping their eggs warm in an Antarctic blizzard. An arrow shows where each gust will hit; tap a penguin to bring it into the warm middle and push another out. Survive 12 gusts, build a warm group for a score multiplier, pick perks and hatch rare chicks for an album. Portrait mobile layout with round cartoon penguins on pale snow under a low pink sun, similar to a light roguelike score puzzle with collectibles.">
+<link rel="icon" href="assets/icon_192.png">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    background: linear-gradient(#6f93dc, #f6c9c4 28%, #dbeafa 34%, #a9cbeb); }
+  body { display: flex; align-items: center; justify-content: center; }
+  canvas { display: block; touch-action: none; box-shadow: 0 0 60px rgba(30, 58, 110, 0.35); }
+</style>
+</head>
+<body>
+<canvas id="game" width="1080" height="1920" role="img" aria-label="Huddle Up game. Tap penguins to move them into the warm middle of the huddle."></canvas>
+<script src="logic.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
